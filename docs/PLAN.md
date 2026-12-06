@@ -19,7 +19,7 @@ root is the short operational version: environment, commands, and the rules.)
   nothing is lost between sessions. When you resolve one, move it into the SPEC or
   the milestone it belongs to.
 
-Last updated: 2026-10-25 (M33: `ve` and `oe` round-trip the two fixtures).
+Last updated: 2026-12-06 (M34: ring 3 on the M32 kernel; Windows oracle/Rust parity fixes).
 
 ---
 
@@ -86,6 +86,7 @@ Legend: ✅ done · 🔄 in progress · ⏳ next up · ⬜ not started
 | M31 | Media | ✅ | `op` decodes one narrowband packet. `av` decodes one still. Encode is M33 |
 | M32 | Kernel | ✅ | `zownc kern` boots in long mode. Four PIT ticks mark one VGA cell. An unmapped load stores `0xF1` at `0x7E00` and halts. The real-mode sector still builds |
 | M33 | Encode the two fixtures | ✅ | `ve` round-trips the 16×16 still. `oe` round-trips the narrowband PCM |
+| M34 | Ring 3 | ✅ | The M32 kernel drops to CPL 3 through a TSS and `iretq`. The unmapped load faults from user code. `0x7E10` is CS `0x33`, `0x7E11` is error code `4` |
 
 > M7–M17 were expanded from the original M7–M15 to fold in the full
 > sovereign-substrate vision (`DESIGN.md`). The key change: a **design-freeze
@@ -865,6 +866,15 @@ M31 media waits on bytes, files, and a stream.
 **Acceptance:** both round trips match in both VMs. A second profile or packet size is `UNSUPPORTED`.
 **Not this slice:** a general encoder, rate control beyond the fixture, a camera, a player, QUIC, or ring 3.
 
+### M34 — Ring 3
+**Depends on:** M32.
+**Goal:** the kernel runs one load at CPL 3 and takes the fault back into ring 0.
+
+- [x] **M34a.** GDT gains user data (`0x2B`), user code64 (`0x33`) and a 64-bit TSS (`0x38`, RSP0 = `0x70000`). `ltr` runs after `lidt`. The page tables are present, writable and user (`7`). `iretq` enters user code, which loads `0x5000`. `#PF` stores `0xF1` at `0x7E00`, CS at `0x7E10`, and the error code at `0x7E11`. `kern_boot.py` requires `0x33` and `4`.
+
+**Acceptance:** `kern_boot.py` boots both programs and the fault came from CPL 3. `bare_boot.py` still passes.
+**Not this slice:** syscalls, a second task, a scheduler, or per-task page tables. Every page is user-accessible in this demo, so it proves privilege switching, not memory isolation.
+
 ---
 
 ## Open decisions
@@ -959,8 +969,9 @@ the milestone noted.
 
 ## Immediate next actions (pick up here)
 
-1. **M34 — ring 3.** CPL 3 and a TSS on the M32 kernel, same `0xF1` at
-   `0x7E00`. `ve` and `oe` already round-trip the two fixtures.
+1. **M35 — isolation.** M34 proves the ring switch only: every page is
+   user-accessible. Next is a kernel-only page, a user fault on it, and one
+   `syscall` return path. Decide the slice before coding.
 2. **Carry-over:** Ryu/Grisu `$fmt_f64` for non-dyadic fractions; WASM lane
    ops (refused today). `tele.errors` stays authored; `zown doc` prints the
    field and does not infer codes from `ty`/`rq`/`??`.

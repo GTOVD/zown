@@ -41,12 +41,20 @@ def build(src_path: str, out_path: str) -> None:
 def boot(img: str) -> tuple[list[int], int, bytes]:
     work = tempfile.mkdtemp()
     sock = os.path.join(work, "mon.sock")
+    use_unix = os.name != "nt" and hasattr(socket, "AF_UNIX")
+    if use_unix:
+        monitor = f"unix:{sock},server,nowait"
+    else:  # Windows Python has no AF_UNIX
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        monitor = f"tcp:127.0.0.1:{port},server,nowait"
     log = os.path.join(work, "e9.txt")
     proc = subprocess.Popen(
         [
             QEMU, "-drive", f"file={img},format=raw,if=floppy",
             "-display", "none", "-vga", "std", "-machine", "pc,accel=tcg",
-            "-monitor", f"unix:{sock},server,nowait",
+            "-monitor", monitor,
             "-device", "isa-debugcon,iobase=0xe9,chardev=dbg",
             "-chardev", f"file,id=dbg,path={log}",
             "-net", "none", "-no-reboot",
@@ -60,9 +68,14 @@ def boot(img: str) -> tuple[list[int], int, bytes]:
                 err = proc.stderr.read().decode("utf-8", "replace")
                 raise BootFailure(f"qemu exited early: {err.strip()}")
             try:
-                client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-                client.settimeout(2)
-                client.connect(sock)
+                if use_unix:
+                    client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                    client.settimeout(2)
+                    client.connect(sock)
+                else:
+                    client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                    client.settimeout(2)
+                    client.connect(("127.0.0.1", port))
                 break
             except (FileNotFoundError, ConnectionRefusedError):
                 client.close()
@@ -97,7 +110,10 @@ def boot(img: str) -> tuple[list[int], int, bytes]:
 
         vga = _bytes(cmd("xp /176bx 0xb8000"))
         flag = _bytes(cmd("xp /bx 0x8000"))
-        cmd("quit")
+        try:
+            cmd("quit")
+        except ConnectionError:  # qemu closes the socket as it exits
+            pass
         client.close()
         proc.wait(timeout=5)
         raw = open(log, "rb").read()

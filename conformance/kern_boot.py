@@ -112,7 +112,7 @@ def boot(img: str) -> tuple[list[int], list[int], list[int], bytes]:
         flag: list[int] = []
         deadline = time.time() + 3
         while time.time() < deadline:
-            flag = _bytes(cmd("xp /16bx 0x7e00"))
+            flag = _bytes(cmd("xp /32bx 0x7e00"))
             if flag and flag[0] in (0xF1, 0xEE, 0xE0):
                 break
             time.sleep(0.05)
@@ -178,6 +178,10 @@ def check(name: str, src: str, text: str) -> None:
     cr2 = flag[4] | (flag[5] << 8) | (flag[6] << 16) | (flag[7] << 24)
     if cr2 != 0x5000:
         raise BootFailure(f"{name}: CR2 is {cr2:#x}")
+    if len(flag) < 0x12 or flag[0x10] != 0x33:
+        raise BootFailure(f"{name}: fault CS is {flag[0x10:0x11]}, want 0x33 (ring 3)")
+    if flag[0x11] != 0x04:
+        raise BootFailure(f"{name}: page-fault error code is {flag[0x11]:#x}, want 0x4")
     if flag[8] != 4:
         raise BootFailure(f"{name}: timer count is {flag[8]}")
     if len(status) < 4 or status[0] != ord("4") or status[1] != 0x07:
