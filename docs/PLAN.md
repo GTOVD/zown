@@ -86,6 +86,7 @@ Legend: ✅ done · 🔄 in progress · ⏳ next up · ⬜ not started
 | M31 | Media | ✅ | `op` decodes one narrowband packet. `av` decodes one still. Encode is M33 |
 | M32 | Kernel | ✅ | `zownc kern` boots in long mode. Four PIT ticks mark one VGA cell. An unmapped load stores `0xF1` at `0x7E00` and halts. The real-mode sector still builds |
 | M33 | Encode the two fixtures | ✅ | `ve` round-trips the 16×16 still. `oe` round-trips the narrowband PCM |
+| M35 | Kernel-only page | ✅ | User code loads supervisor-only `0x30000`: `#PF` error `5` at `0x7E12`, the handler steps over the load and returns to ring 3. Then the `0x5000` fault as in M34 |
 | M34 | Ring 3 | ✅ | The M32 kernel drops to CPL 3 through a TSS and `iretq`. The unmapped load faults from user code. `0x7E10` is CS `0x33`, `0x7E11` is error code `4` |
 
 > M7–M17 were expanded from the original M7–M15 to fold in the full
@@ -875,6 +876,15 @@ M31 media waits on bytes, files, and a stream.
 **Acceptance:** `kern_boot.py` boots both programs and the fault came from CPL 3. `bare_boot.py` still passes.
 **Not this slice:** syscalls, a second task, a scheduler, or per-task page tables. Every page is user-accessible in this demo, so it proves privilege switching, not memory isolation.
 
+### M35 — Kernel-only page
+**Depends on:** M34.
+**Goal:** one page the user cannot touch, and a fault that returns.
+
+- [x] **M35a.** PTE for `0x30000` has no user bit. User code loads it first. `#PF` with CR2 `0x30000` stores the error code (`5`) at `0x7E12`, adds 2 to the saved RIP, drops the error code and `iretq`s. The `0x5000` fault then ends the run as in M34. `kern_boot.py` requires `5`.
+
+**Acceptance:** `kern_boot.py` boots both programs.
+**Not this slice:** `syscall`, a second task, or per-task tables. Only one page is protected.
+
 ---
 
 ## Open decisions
@@ -969,9 +979,9 @@ the milestone noted.
 
 ## Immediate next actions (pick up here)
 
-1. **M35 — isolation.** M34 proves the ring switch only: every page is
-   user-accessible. Next is a kernel-only page, a user fault on it, and one
-   `syscall` return path. Decide the slice before coding.
+1. **M36 — `syscall`.** M35 protects one page. Next is one `syscall` entry
+   and `sysret` return from ring 3 (STAR/LSTAR/SFMASK), reporting a number
+   at `0x7E14`. Decide the slice before coding.
 2. **Carry-over:** Ryu/Grisu `$fmt_f64` for non-dyadic fractions; WASM lane
    ops (refused today). `tele.errors` stays authored; `zown doc` prints the
    field and does not infer codes from `ty`/`rq`/`??`.

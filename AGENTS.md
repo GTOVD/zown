@@ -231,7 +231,8 @@ one config-18 mono packet to 960 s16le bytes, and `av` decodes one still.
 **M33 ✅** — `ve` writes a lossless 16×16 4:2:0 still and `av` returns
 those pixels. `oe` writes one config-18 mono packet and `op` returns the
 same 960 s16le bytes. Empty is `BOUNDS`. Any other length is `UNSUPPORTED`.
-Next is **M35** (kernel-only pages and a return path). The map is in `docs/PLAN.md`.
+**M35 ✅** — user code faults on a supervisor-only page (error `5`) and returns
+to ring 3. Next is **M36** (one `syscall`/`sysret`). The map is in `docs/PLAN.md`.
 On Windows without Visual C++, `cargo` needs
 `RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu`. No maintainer decisions are
 open; the decision log is in `PLAN.md`.
