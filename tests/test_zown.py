@@ -1248,8 +1248,8 @@ def test_relay_forwards_one_frame_each_way():
 
 
 def test_mapped_snapshot_reopens_in_a_fresh_vm():
-    folder = tempfile.mkdtemp()
-    path = os.path.join(folder, "g.txt")
+    folder = tempfile.mkdtemp().replace("\\", "/")
+    path = folder + "/g.txt"
     write = f"""$a$ gv
 $b$ gv
 $a$ $knows$ $b$ ge
@@ -1412,7 +1412,7 @@ gh .
 
 def test_keep_fsync_roundtrip_and_tamper():
     from zown.cli import main
-    d = tempfile.mkdtemp()
+    d = tempfile.mkdtemp().replace("\\", "/")
     src_path = os.path.join(d, "g.zn")
     bundle = os.path.join(d, "g.sync")
     src = "$a$ gv\n$b$ gv\n$a$ $to$ $b$ ge\n$a$ » $to$ → « .\n"
@@ -1429,8 +1429,9 @@ def test_keep_fsync_roundtrip_and_tamper():
     assert raw.startswith(b"zown-sync 1\n")
     text = raw.decode("utf-8")
     # A new VM, the same bytes, the same query.
+    escaped = text.replace(chr(10), "\\n")
     opened, fresh = run(
-        f"${text.replace(chr(10), '\\n')}$ so ,\n$a$ » $to$ → « .\n"
+        f"${escaped}$ so ,\n$a$ » $to$ → « .\n"
     )
     assert opened == "b\n"
     out, err = io.StringIO(), io.StringIO()
@@ -1650,12 +1651,16 @@ def test_crypto_matches_the_rfcs():
 # --- host I/O (M20) ------------------------------------------------------------
 def test_host_io_grant_clock_and_args():
     import stat
-    d = tempfile.mkdtemp()
-    box = os.path.join(d, "box")
+    d = tempfile.mkdtemp().replace("\\", "/")
+    box = d + "/box"
     os.mkdir(box)
-    open(os.path.join(box, "a.txt"), "wb").write(b"Z")
-    os.symlink("/etc/hostname", os.path.join(box, "out"))
-    other = os.path.join(d, "box2")
+    open(box + "/a.txt", "wb").write(b"Z")
+    try:
+        os.symlink("/etc/hostname", box + "/out")
+        linked = True
+    except OSError:  # Windows without the symlink privilege
+        linked = False
+    other = d + "/box2"
     os.mkdir(other)
     open(os.path.join(other, "a.txt"), "wb").write(b"no")
     # A borrow can be the bytes fw writes. The owner stays exclusive.
@@ -1671,7 +1676,8 @@ ${box}$ [
     assert out == "90\n"
     assert open(os.path.join(box, "c.txt"), "rb").read() == b"Z"
     _fails(f"${box}/a.txt$ fr", CAP_DENIED, "fr")
-    _fails(f"${box}$ [ ${box}/out$ fr ] gd", CAP_DENIED, "fr")
+    if linked:
+        _fails(f"${box}$ [ ${box}/out$ fr ] gd", CAP_DENIED, "fr")
     _fails(f"${box}$ [ ${other}/a.txt$ fr ] gd", CAP_DENIED, "fr")
     _fails(f"${box}$ [ ${box}/../box2/a.txt$ fr ] gd", CAP_DENIED, "fr")
     _fails(f"${box}$ [ ${box}/missing$ fr ] gd", BOUNDS, "fr")
@@ -1701,7 +1707,7 @@ ${box}$ [
             os.environ["ZOWN_WALL"] = old_wall
     assert out == "9\n7\n"
     # A file past the buffer budget is BOUNDS, not a partial buf.
-    huge = os.path.join(box, "huge")
+    huge = box + "/huge"
     with open(huge, "wb") as fh:
         fh.write(b"x" * (1048576 + 1))
     _fails(f"${box}$ [ ${huge}$ fr ] gd", BOUNDS, "fr")

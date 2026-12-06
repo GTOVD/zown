@@ -459,7 +459,7 @@ def write_fsync(path: str, text: str) -> None:
     """
     import os
     data = text.encode("utf-8")
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0), 0o644)
     try:
         view = memoryview(data)
         while view:
@@ -470,6 +470,8 @@ def write_fsync(path: str, text: str) -> None:
         os.fsync(fd)
     finally:
         os.close(fd)
+    if os.name == "nt":  # Windows cannot open a directory to fsync it
+        return
     parent = os.path.dirname(os.path.abspath(path)) or "."
     dir_fd = os.open(parent, os.O_RDONLY)
     try:

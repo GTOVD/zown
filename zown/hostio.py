@@ -32,6 +32,10 @@ def resolve(path: str) -> str:
     """
     if path == "" or "\0" in path:
         raise PathError("type")
+    if os.name == "nt":
+        # The POSIX walk below assumes `/` roots; on Windows let the OS resolve
+        # and keep one forward-slash spelling so `allowed` compares prefixes.
+        return os.path.realpath(path).replace("\\", "/")
     if path.startswith("/"):
         pending = [p for p in path.split("/") if p and p != "."]
     else:
@@ -175,6 +179,8 @@ def _map_bytes(vm, op: str, pos: Pos, path: str) -> bytes:
 
 
 def _fsync_dir(path: str) -> None:
+    if os.name == "nt":  # Windows cannot open a directory to fsync it
+        return
     parent = os.path.dirname(path) or "."
     fd = os.open(parent, os.O_RDONLY)
     try:
@@ -196,7 +202,7 @@ def b_mm(vm, pos: Pos) -> None:
                      op="mm", pos=pos, hint="the parent directory has to exist")
     data = vm.graph.snapshot().encode("utf-8")
     tmp = dest + ".tmp"
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0), 0o644)
     try:
         view = memoryview(data)
         while view:
