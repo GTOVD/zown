@@ -94,6 +94,58 @@ jobs:
         if: always()
         working-directory: zownc
         run: cargo test -p zown-codegen -- --skip llvm_exe
+      - name: codegen adds_and_prints
+        if: always()
+        working-directory: zownc
+        run: cargo test -p zown-codegen -- --exact tests::adds_and_prints
+      - name: codegen hello
+        if: always()
+        working-directory: zownc
+        run: cargo test -p zown-codegen -- --exact tests::hello
+      - name: codegen counts
+        if: always()
+        working-directory: zownc
+        run: cargo test -p zown-codegen -- --exact tests::counts
+      - name: codegen attempt_div_zero
+        if: always()
+        working-directory: zownc
+        run: cargo test -p zown-codegen -- --exact tests::attempt_div_zero
+      - name: codegen match_seven
+        if: always()
+        working-directory: zownc
+        run: cargo test -p zown-codegen -- --exact tests::match_seven
+      - name: codegen vector_sum
+        if: always()
+        working-directory: zownc
+        run: cargo test -p zown-codegen -- --exact tests::vector_sum
+      - name: codegen div_zero
+        if: always()
+        working-directory: zownc
+        run: cargo test -p zown-codegen -- --exact tests::div_zero
+      - name: codegen inlined_int_overflow_is_a_trap
+        if: always()
+        working-directory: zownc
+        run: cargo test -p zown-codegen -- --exact tests::inlined_int_overflow_is_a_trap
+      - name: codegen inlined_int_compare
+        if: always()
+        working-directory: zownc
+        run: cargo test -p zown-codegen -- --exact tests::inlined_int_compare
+      - name: codegen optimized_native_matches_the_vm
+        if: always()
+        working-directory: zownc
+        run: cargo test -p zown-codegen -- --exact tests::optimized_native_matches_the_vm
+      - name: codegen two_exes_of_the_same_source_match
+        if: always()
+        working-directory: zownc
+        run: cargo test -p zown-codegen -- --exact tests::two_exes_of_the_same_source_match
+      - name: codegen writes_match_exe
+        if: always()
+        working-directory: zownc
+        run: cargo test -p zown-codegen -- --exact tests::writes_match_exe
+      - name: codegen writes_hello_exe
+        if: always()
+        working-directory: zownc
+        run: cargo test -p zown-codegen -- --exact tests::writes_hello_exe
       - name: cargo test zown-bare
         if: always()
         working-directory: zownc
