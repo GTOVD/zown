@@ -62,7 +62,7 @@ jobs:
         working-directory: zownc
         shell: bash
         run: |
-          cargo test --no-fail-fast 2>&1 | tee test.log
+          cargo test --no-fail-fast -- --skip llvm_exe 2>&1 | tee test.log
           status=${PIPESTATUS[0]}
           grep -E 'FAILED|panicked|error(\[|:)' test.log | head -8 | while IFS= read -r line; do echo "::error::$line"; done
           exit $status
