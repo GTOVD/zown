@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-24.04, windows-latest]
         python: ["3.9", "3.12"]
     runs-on: ${{ matrix.os }}
     steps:
@@ -17,19 +17,33 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - name: oracle
+      - name: unit tests
         shell: bash
-        env:
-          PYTHONUTF8: "1"
-        run: |
-          python tests/test_zown.py
-          python tests/test_examples.py
-          python conformance/run.py
-          python conformance/v2.py
-          python conformance/check.py
+        env: { PYTHONUTF8: "1" }
+        run: python tests/test_zown.py
+      - name: examples
+        if: always()
+        shell: bash
+        env: { PYTHONUTF8: "1" }
+        run: python tests/test_examples.py
+      - name: goldens v0.1
+        if: always()
+        shell: bash
+        env: { PYTHONUTF8: "1" }
+        run: python conformance/run.py
+      - name: goldens v0.2
+        if: always()
+        shell: bash
+        env: { PYTHONUTF8: "1" }
+        run: python conformance/v2.py
+      - name: checker goldens
+        if: always()
+        shell: bash
+        env: { PYTHONUTF8: "1" }
+        run: python conformance/check.py
 
   suite:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
