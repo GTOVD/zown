@@ -29,6 +29,43 @@ fn resolve(path: &str) -> Result<String, PathFail> {
     if path.is_empty() || path.contains('\0') {
         return Err(PathFail::Type);
     }
+    #[cfg(windows)]
+    {
+        return Ok(resolve_windows(path));
+    }
+    #[cfg(not(windows))]
+    resolve_posix(path)
+}
+
+/// Windows: let the OS resolve, tolerate a missing tail, and keep one
+/// forward-slash spelling (mirrors `os.path.realpath` in the oracle).
+#[cfg(windows)]
+fn resolve_windows(path: &str) -> String {
+    let abs = std::path::absolute(path).unwrap_or_else(|_| std::path::PathBuf::from(path));
+    let mut tail: Vec<std::ffi::OsString> = Vec::new();
+    let mut head = abs.clone();
+    let base = loop {
+        if let Ok(c) = fs::canonicalize(&head) {
+            break c;
+        }
+        match (head.file_name().map(|n| n.to_os_string()), head.parent()) {
+            (Some(name), Some(parent)) => {
+                tail.push(name);
+                head = parent.to_path_buf();
+            }
+            _ => break abs.clone(),
+        }
+    };
+    let mut full = base;
+    for part in tail.into_iter().rev() {
+        full.push(part);
+    }
+    let text = full.to_string_lossy().replace('\\', "/");
+    text.strip_prefix("//?/").map(str::to_string).unwrap_or(text)
+}
+
+#[cfg(not(windows))]
+fn resolve_posix(path: &str) -> Result<String, PathFail> {
     let mut pending = if path.starts_with('/') {
         Vec::new()
     } else {
@@ -331,7 +368,10 @@ impl Vm {
                 } else {
                     parent
                 };
-                fs::File::open(dir)?.sync_all()?;
+                // Windows cannot open a directory to fsync it.
+                if !cfg!(windows) {
+                    fs::File::open(dir)?.sync_all()?;
+                }
             }
             Ok(())
         })();
