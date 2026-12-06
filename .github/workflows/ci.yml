@@ -151,7 +151,13 @@ jobs:
       - name: codegen writes_hello_exe
         if: always()
         working-directory: zownc
-        run: cargo test -p zown-codegen -- --exact tests::writes_hello_exe
+        shell: bash
+        run: |
+          cargo test -p zown-codegen -- --exact tests::writes_hello_exe --nocapture > hello.log 2>&1 || {
+            msg=$(grep -v '^\s*Compiling' hello.log | tail -c 1500 | tr '\n' '|')
+            echo "::error title=hello_exe::$msg"
+            exit 1
+          }
       - name: cargo test zown-bare
         if: always()
         working-directory: zownc
