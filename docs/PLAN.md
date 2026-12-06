@@ -86,6 +86,7 @@ Legend: ✅ done · 🔄 in progress · ⏳ next up · ⬜ not started
 | M31 | Media | ✅ | `op` decodes one narrowband packet. `av` decodes one still. Encode is M33 |
 | M32 | Kernel | ✅ | `zownc kern` boots in long mode. Four PIT ticks mark one VGA cell. An unmapped load stores `0xF1` at `0x7E00` and halts. The real-mode sector still builds |
 | M33 | Encode the two fixtures | ✅ | `ve` round-trips the 16×16 still. `oe` round-trips the narrowband PCM |
+| M38 | `write` syscall | ✅ | `syscall` 1 copies up to 80 bytes to VGA row 23 after validating the range. A pointer into the kernel-only page returns `-1` and prints nothing. The handler runs on its own kernel stack (user `RSP` may be `0`) |
 | M37 | Two tasks | ✅ | Ring 3 runs with IF set. The timer swaps two tasks' saved RIP/RSP on every tick from ring 3. Both counters (`0x7E20`, `0x7E24`) are non-zero. Tick 12 sends the running task to the `0x5000` load |
 | M36 | `syscall` | ✅ | Ring 3 runs `syscall` with 42. The kernel stores it at `0x7E14`, returns `0x77`, and `sysretq` lands in ring 3, which stores the result at `0x7E15` |
 | M35 | Kernel-only page | ✅ | User code loads supervisor-only `0x30000`: `#PF` error `5` at `0x7E12`, the handler steps over the load and returns to ring 3. Then the `0x5000` fault as in M34 |
@@ -905,6 +906,15 @@ M31 media waits on bytes, files, and a stream.
 **Acceptance:** `kern_boot.py` boots both programs.
 **Not this slice:** saving general registers, per-task page tables, or a scheduler beyond round-robin on the tick.
 
+### M38 — `write`
+**Depends on:** M37.
+**Goal:** the first syscall that takes arguments and refuses bad ones.
+
+- [x] **M38a–c.** `sys` saves the user `RSP` at `0x7E50` and runs on `0x6E000`. `rax = 1` is `write(rdi, rsi)`: `rsi <= 80`, `rdi + rsi <= 0x200000`, and the range must not touch `0x30000..0x30FFF`, else `rax = -1`. A good call writes row 23 (attribute 7) and returns the length. User code calls it with `RSP = 0`, then with a pointer into `0x30000`. Results: `0x7E17 = 2`, `0x7E16 = 0xFF`; row 23 reads `ok`, so the bad call printed nothing. Number 42 still stores AL at `0x7E14` and returns `0x77`. The write does not use port `0xE9`, so the `0xE9` log stays equal to the program text. `write` clobbers `rax rcx rdx rsi rdi r8 r11`.
+
+**Acceptance:** `kern_boot.py` boots both programs.
+**Not this slice:** a syscall table, per-task page tables, or reading user memory that is not mapped (the handler would fault; there is no `#PF` fixup yet).
+
 ---
 
 ## Open decisions
@@ -999,7 +1009,7 @@ the milestone noted.
 
 ## Immediate next actions (pick up here)
 
-1. **M38 — `write`.** A validated `write` syscall (RELEASE_PLAN M38a–c).
+1. **M39 — freeze the kernel demo.** Documentation only (RELEASE_PLAN M39). Then Track G and the G11 drivers.
 2. **Carry-over:** Ryu/Grisu `$fmt_f64` for non-dyadic fractions; WASM lane
    ops (refused today). `tele.errors` stays authored; `zown doc` prints the
    field and does not infer codes from `ty`/`rq`/`??`.

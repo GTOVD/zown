@@ -118,7 +118,7 @@ def boot(img: str) -> tuple[list[int], list[int], list[int], bytes]:
             time.sleep(0.05)
         vga = _bytes(cmd("xp /176bx 0xb8000"))
         # Row 24 is 24*160 bytes past 0xB8000.
-        status = _bytes(cmd("xp /4bx 0xb8f00"))
+        status = _bytes(cmd("xp /4bx 0xb8f00")) + _bytes(cmd("xp /4bx 0xb8e60"))
         try:
             cmd("quit")
         except ConnectionError:  # qemu closes the socket as it exits
@@ -180,6 +180,10 @@ def check(name: str, src: str, text: str) -> None:
         raise BootFailure(f"{name}: CR2 is {cr2:#x}")
     if len(flag) < 0x12 or flag[0x10] != 0x33:
         raise BootFailure(f"{name}: fault CS is {flag[0x10:0x11]}, want 0x33 (ring 3)")
+    if len(flag) < 0x18 or flag[0x16] != 0xFF or flag[0x17] != 0x02:
+        raise BootFailure(f"{name}: write results are {flag[0x16:0x18]}, want 0xff 0x02")
+    if len(status) < 8 or status[4:8] != [ord("o"), 0x07, ord("k"), 0x07]:
+        raise BootFailure(f"{name}: VGA row 23 is {status[4:8]}, want o k (a bad write must print nothing)")
     if len(flag) < 0x16 or flag[0x14] != 0x2A or flag[0x15] != 0x77:
         raise BootFailure(f"{name}: syscall number/result are {flag[0x14:0x16]}, want 0x2a 0x77")
     if len(flag) < 0x13 or flag[0x12] != 0x05:

@@ -254,7 +254,7 @@ print-subset boot image, the signed log, TCP on `[::1]`, the snapshot
 file, the UI slice in SPEC §25, the collections in §21, the two-peer
 control plane in §27, and the toolchain (`zown lsp`, `zown doc`,
 `zown pkg`, and CI). M32 is the long-mode image. `ve` and `oe` round-trip
-the 16×16 still and the narrowband PCM. M34 added ring 3. M35 added a kernel-only page. M36 added `syscall`, M37 two preempted tasks. Next is `write`.
+the 16×16 still and the narrowband PCM. M34 added ring 3. M35 added a kernel-only page. M36 added `syscall`, M37 two preempted tasks. M38 added a validated `write`. Next is the kernel freeze.
 
 ---
 

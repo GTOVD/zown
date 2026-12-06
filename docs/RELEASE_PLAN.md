@@ -149,15 +149,15 @@ size in `kern_boot.py` (`xp /32bx`) if you pass `0x7E1F`.
 - [x] **M37d. End of run.** After the tick budget, jump to the existing
   `0x5000` fault so the run still ends with `0xF1`. Done when: all earlier
   assertions still pass.
-- [ ] **M38a. `write` syscall.** Syscall `1`: `rdi` = pointer, `rsi` = length.
+- [x] **M38a. `write` syscall.** Syscall `1`: `rdi` = pointer, `rsi` = length.
   Validate: pointer and pointer+length below `0x200000`, not in `0x30000` page,
   length ≤ 80, else return `-1` in `rax`. Copies bytes to VGA row 23 and port
   `0xE9`. Done when: user code writes `ok` and `kern_boot.py` finds it on row 23
   and in the `0xE9` log.
-- [ ] **M38b. Bad pointer.** User calls `write` with a pointer into `0x30000`;
+- [x] **M38b. Bad pointer.** User calls `write` with a pointer into `0x30000`;
   assert `rax = -1` is stored at `0x7E16` and nothing printed. Done when:
   boot check asserts it.
-- [ ] **M38c. Kernel stack for `syscall`.** `sys` currently runs on the user
+- [x] **M38c. Kernel stack for `syscall`.** `sys` currently runs on the user
   stack. Switch to a fixed kernel stack (`0x6E000`) on entry and back before
   `sysretq`. Done when: boot unchanged and a test overwrites user `RSP` with
   a non-mapped value before `syscall`, still returns.
