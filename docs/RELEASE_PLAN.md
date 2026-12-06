@@ -7,17 +7,23 @@ list; `docs/PLAN.md` stays the status board. When a task is done, tick it here
 
 ## What "release" means here
 
-`v0.2.0` — **tech preview**. It ships:
+`v0.2.0` — **feature-complete first release** (maintainer requirement,
+2026-12-06: the language and all the features laid out ship complete, not as
+design-only). It ships:
 
-1. The language v0.2 (SPEC Part I + the *implemented* parts of Part II).
+1. The language v0.2 with **every SPEC Part II and DESIGN feature implemented**
+   to the definition in [`FEATURE_COMPLETION.md`](FEATURE_COMPLETION.md)
+   (Track G, tasks F1–F63). Nothing in SPEC is left *design-only* at the tag
+   unless the maintainer moves it out in writing.
 2. The Python oracle (`zown`, installable with `pip install .`).
 3. The Rust toolchain `zownc` (VM, checker, Cranelift native, WASM v0.1 + the
    v2 subset) as source plus prebuilt binaries from CI for Linux and Windows.
-4. The long-mode kernel demo (`zownc kern`) as a **demo image**, explicitly not
-   an OS.
+4. The long-mode kernel (`zownc kern`) running a Zown program in ring 3.
 
-It does **not** ship: LLVM AOT, SMP, a shell, QUIC, a GPU, or anything marked
-*design-only* in SPEC Part II. Say so in the release notes (task R16).
+It does **not** ship, by default: SMP, a shell, wire-compatible QUIC, and
+physical-device drivers (those are optional host adapters, F60). Say so in the
+release notes (R16). Hardware scope is a maintainer decision recorded in
+`FEATURE_COMPLETION.md` → *Scope decisions*.
 
 ## Rules for the executing agent
 
@@ -183,12 +189,18 @@ size in `kern_boot.py` (`xp /32bx`) if you pass `0x7E1F`.
   section referenced from `AGENTS.md`/`PLAN.md` exists. Add to CI. Done when:
   it passes.
 
+## Track G — Feature completion
+
+Moved to [`FEATURE_COMPLETION.md`](FEATURE_COMPLETION.md) (F1–F63). It is the
+largest track. **R20 requires every F task ticked or moved out by the
+maintainer.** Tick them in that file, and mirror the Status Board in `PLAN.md`.
+
 ## Track F — Release gate
 
 - [ ] **R19. Version bump.** Set `0.2.0` in `pyproject.toml`, `Cargo.toml`,
   and the R5 test. Update `README.md`'s "Next is …" to the post-release plan
   (write it as three bullets from the debts still open).
-- [ ] **R20. Full gate on both OSes.** Run the gate locally (Windows) and read
+- [ ] **R20. Full gate on both OSes** (and every F task done). Run the gate locally (Windows) and read
   the CI run on Linux. Paste both outputs into
   `docs/RELEASE_NOTES_0.2.0.md` under "Verified". Done when: every line is
   green. Any red → *Stopped / questions*; do not tag.
@@ -213,9 +225,9 @@ R14 R15 (after R2) → R16 → R17 → R18
 all above → R19 → R20 → R21 (human) → R22
 ```
 
-Tracks A–C and D can interleave; do not start R16 until D and B are finished
-so the notes are true. Human gates are **R12** and **R21** (and any stop
-below).
+Tracks A–D and G can interleave; do not start R16 until B, D and **all of G**
+are finished so the notes are true. Human gates are **R12**, the F30 rules
+review, and **R21** (and any stop below).
 
 ## Stopped / questions
 
