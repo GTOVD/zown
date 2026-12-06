@@ -53,6 +53,11 @@ jobs:
       - name: qemu
         run: sudo apt-get update && sudo apt-get install -y qemu-system-x86
 
+      # the llvm test links against libzown_rt.a, which cargo test does not build
+      - name: runtime staticlib
+        working-directory: zownc
+        run: cargo rustc -p zown-rt --crate-type staticlib
+
       - name: cargo test
         working-directory: zownc
         run: cargo test

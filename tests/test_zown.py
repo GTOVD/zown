@@ -2095,13 +2095,16 @@ def test_bare_boot_skips_only_when_qemu_is_absent():
     import conformance.bare_boot as boot
     buf = io.StringIO()
     old_which = boot.shutil.which
+    old_zownc = boot.ZOWNC
     old_out = sys.stdout
     boot.shutil.which = lambda _name: None
+    boot.ZOWNC = os.path.abspath(__file__)  # any existing file: the binary need not be built
     sys.stdout = buf
     try:
         code = boot.main()
     finally:
         boot.shutil.which = old_which
+        boot.ZOWNC = old_zownc
         sys.stdout = old_out
     assert code == 0, buf.getvalue()
     assert "skip" in buf.getvalue()
