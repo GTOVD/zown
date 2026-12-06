@@ -18,24 +18,24 @@ use std::process::Command;
 
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::{
-    AbiParam, InstBuilder, MemFlags, StackSlot, StackSlotData, StackSlotKind, Type, UserFuncName,
-    Value as Clif, types,
+    types, AbiParam, InstBuilder, MemFlags, StackSlot, StackSlotData, StackSlotKind, Type,
+    UserFuncName, Value as Clif,
 };
 use cranelift_codegen::settings::{self, Configurable};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
 use cranelift_jit::{JITBuilder, JITModule};
 use cranelift_module::DataDescription;
-use cranelift_module::{DataId, FuncId, Linkage, Module, default_libcall_names};
+use cranelift_module::{default_libcall_names, DataId, FuncId, Linkage, Module};
 use cranelift_object::{ObjectBuilder, ObjectModule};
 
 mod llvm_ir;
 
-use zown_ir::{Instr, IrBlock, IrProgram, lower};
-use zown_parser::{ParseError, parse};
+use zown_ir::{lower, Instr, IrBlock, IrProgram};
+use zown_parser::{parse, ParseError};
 use zown_rt::{
-    NatOp, Rt, rt_attempt, rt_bind, rt_call, rt_failed, rt_load, rt_match, rt_move, rt_op,
-    rt_overflow, rt_pop_func, rt_pop_truthy, rt_push_cap, rt_push_float, rt_push_func, rt_push_int,
-    rt_push_simd, rt_push_str, rt_select, rt_take_int, rt_take_ints, rt_take_simd,
+    rt_attempt, rt_bind, rt_call, rt_failed, rt_load, rt_match, rt_move, rt_op, rt_overflow,
+    rt_pop_func, rt_pop_truthy, rt_push_cap, rt_push_float, rt_push_func, rt_push_int,
+    rt_push_simd, rt_push_str, rt_select, rt_take_int, rt_take_ints, rt_take_simd, NatOp, Rt,
 };
 
 pub struct ExecResult {
@@ -134,10 +134,7 @@ fn host_isa(pic: bool, fast: bool) -> Result<cranelift_codegen::isa::OwnedTarget
         .map_err(|e| e.to_string())
 }
 
-fn compile_program<M: Module>(
-    mut module: M,
-    ir: &IrProgram,
-) -> Result<(M, Vec<FuncId>), String> {
+fn compile_program<M: Module>(mut module: M, ir: &IrProgram) -> Result<(M, Vec<FuncId>), String> {
     let ptr = types::I64;
     let strings = declare_strings(&mut module, ir)?;
     let imports = declare_imports(&mut module, ptr)?;
@@ -195,7 +192,12 @@ fn run_jit(ir: &IrProgram, file: &str, fast: bool, args: &[String]) -> Result<Ex
     let rt = unsafe { Box::from_raw(rt) };
     drop(module);
     let (exit, stdout, stderr, human) = rt.emit();
-    Ok(ExecResult { exit, stdout, stderr, human })
+    Ok(ExecResult {
+        exit,
+        stdout,
+        stderr,
+        human,
+    })
 }
 
 fn host_symbols() -> Vec<(&'static str, *const u8)> {
@@ -299,7 +301,12 @@ fn declare_imports<M: Module>(module: &mut M, ptr: Type) -> Result<Imports, Stri
         take_ints: decl(module, "rt_take_ints", &[ptr, ptr, ptr], Some(i32t))?,
         take_int: decl(module, "rt_take_int", &[ptr, ptr], Some(i32t))?,
         overflow: decl(module, "rt_overflow", &[ptr, ptr, i64t], Some(i32t))?,
-        take_simd: decl(module, "rt_take_simd", &[ptr, ptr, i64t, ptr, ptr], Some(i32t))?,
+        take_simd: decl(
+            module,
+            "rt_take_simd",
+            &[ptr, ptr, i64t, ptr, ptr],
+            Some(i32t),
+        )?,
         push_simd: decl(module, "rt_push_simd", &[ptr, i32t, ptr], Some(i32t))?,
     })
 }
@@ -341,7 +348,17 @@ fn compile_block<M: Module>(
     let fail = b.create_block();
     let pair = b.create_sized_stack_slot(StackSlotData::new(StackSlotKind::ExplicitSlot, 16, 3));
     let simd = b.create_sized_stack_slot(StackSlotData::new(StackSlotKind::ExplicitSlot, 32, 4));
-    let mut cx = Cx { module, b, imports, strings, lens, rt, fail, pair, simd };
+    let mut cx = Cx {
+        module,
+        b,
+        imports,
+        strings,
+        lens,
+        rt,
+        fail,
+        pair,
+        simd,
+    };
     cx.prologue();
     for instr in &block.0 {
         cx.emit(instr);
@@ -351,7 +368,9 @@ fn compile_block<M: Module>(
     cx.b.ins().return_(&[]);
     cx.b.seal_all_blocks();
     cx.b.finalize();
-    module.define_function(func_id, ctx).map_err(|e| e.to_string())?;
+    module
+        .define_function(func_id, ctx)
+        .map_err(|e| e.to_string())?;
     module.clear_context(ctx);
     Ok(())
 }
@@ -363,7 +382,9 @@ impl<'a, M: Module> Cx<'a, M> {
 
     fn prologue(&mut self) {
         let rt = self.rt();
-        let fref = self.module.declare_func_in_func(self.imports.failed, &mut self.b.func);
+        let fref = self
+            .module
+            .declare_func_in_func(self.imports.failed, &mut self.b.func);
         let call = self.b.ins().call(fref, &[rt]);
         let status = self.b.inst_results(call)[0];
         let ok = self.b.create_block();
@@ -738,8 +759,8 @@ impl<'a, M: Module> Cx<'a, M> {
 
 fn compile_object(ir: &IrProgram, fast: bool) -> Result<Vec<u8>, String> {
     let isa = host_isa(true, fast)?;
-    let builder = ObjectBuilder::new(isa, "zown", default_libcall_names())
-        .map_err(|e| e.to_string())?;
+    let builder =
+        ObjectBuilder::new(isa, "zown", default_libcall_names()).map_err(|e| e.to_string())?;
     let module = ObjectModule::new(builder);
     let (module, _ids) = compile_program(module, ir)?;
     module.finish().emit().map_err(|e| e.to_string())
@@ -760,13 +781,15 @@ fn link_exe(object: &[u8], out: &Path, ir: &IrProgram, file: &str) -> Result<(),
     let driver = dir.join("driver.rs");
     fs::write(&obj, object).map_err(|e| e.to_string())?;
     fs::write(&driver, driver_source(ir, file)).map_err(|e| e.to_string())?;
-    let deps = deps_dir()?;
-    let externs = zown_externs()?;
+    let lib_dirs = lib_dirs()?;
+    let externs = zown_externs(&lib_dirs)?;
     let rustc = find_rustc()?;
     let out_abs = if out.is_absolute() {
         out.to_path_buf()
     } else {
-        std::env::current_dir().map_err(|e| e.to_string())?.join(out)
+        std::env::current_dir()
+            .map_err(|e| e.to_string())?
+            .join(out)
     };
     if let Some(parent) = out_abs.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
@@ -778,8 +801,6 @@ fn link_exe(object: &[u8], out: &Path, ir: &IrProgram, file: &str) -> Result<(),
         .arg(&out_abs)
         .arg("--edition")
         .arg("2021")
-        .arg("-L")
-        .arg(format!("dependency={}", deps.display()))
         .arg("-C")
         .arg(format!("link-arg={}", obj.display()))
         .arg("-C")
@@ -792,6 +813,9 @@ fn link_exe(object: &[u8], out: &Path, ir: &IrProgram, file: &str) -> Result<(),
         .arg("link-arg=-Wl,--build-id=none")
         .arg("--remap-path-prefix")
         .arg(format!("{dir}=zown-link", dir = dir.display()));
+    for dir in &lib_dirs {
+        cmd.arg("-L").arg(format!("dependency={}", dir.display()));
+    }
     for ext in &externs {
         cmd.arg("--extern").arg(ext);
     }
@@ -803,7 +827,10 @@ fn link_exe(object: &[u8], out: &Path, ir: &IrProgram, file: &str) -> Result<(),
     if status.status.success() {
         Ok(())
     } else {
-        Err(format!("rustc failed to link {}\n{stderr}", out_abs.display()))
+        Err(format!(
+            "rustc failed to link {}\n{stderr}",
+            out_abs.display()
+        ))
     }
 }
 
@@ -863,49 +890,100 @@ fn rust_nat(op: &NatOp) -> String {
     }
 }
 
-fn deps_dir() -> Result<PathBuf, String> {
+/// Every directory under the cargo profile directory that holds `.rlib` files.
+/// Older cargo puts them in `target/debug/deps`; the newer build-dir layout
+/// puts intermediates under `target/debug/build/<pkg>/<hash>/out`. Search the
+/// whole profile directory so both work.
+fn lib_dirs() -> Result<Vec<PathBuf>, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let parent = exe.parent().ok_or("zownc has no parent directory")?;
-    if parent.ends_with("deps") {
-        Ok(parent.to_path_buf())
-    } else {
-        Ok(parent.join("deps"))
+    let root = exe
+        .ancestors()
+        .find(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n == "debug" || n == "release")
+        })
+        .map(Path::to_path_buf)
+        .or_else(|| exe.parent().map(Path::to_path_buf))
+        .ok_or("zownc has no parent directory")?;
+    let mut found = Vec::new();
+    collect_rlib_dirs(&root, 0, &mut found);
+    if found.is_empty() {
+        return Err(format!(
+            "no .rlib files under {} (build zownc first)",
+            root.display()
+        ));
+    }
+    Ok(found)
+}
+
+fn collect_rlib_dirs(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
+    if depth > 6 {
+        return;
+    }
+    let Ok(read) = fs::read_dir(dir) else { return };
+    let mut has_rlib = false;
+    let mut subdirs = Vec::new();
+    for ent in read.flatten() {
+        let path = ent.path();
+        if path.is_dir() {
+            if path.file_name().and_then(|n| n.to_str()) != Some("incremental") {
+                subdirs.push(path);
+            }
+        } else if path.extension().and_then(|e| e.to_str()) == Some("rlib") {
+            has_rlib = true;
+        }
+    }
+    if has_rlib {
+        out.push(dir.to_path_buf());
+    }
+    for sub in subdirs {
+        collect_rlib_dirs(&sub, depth + 1, out);
     }
 }
 
-fn zown_externs() -> Result<Vec<String>, String> {
-    let dir = deps_dir()?;
+fn zown_externs(dirs: &[PathBuf]) -> Result<Vec<String>, String> {
     let mut best: HashMap<String, (std::time::SystemTime, PathBuf)> = HashMap::new();
-    for ent in fs::read_dir(&dir).map_err(|e| format!("cannot read {}: {e}", dir.display()))? {
-        let path = ent.map_err(|e| e.to_string())?.path();
-        let fname = match path.file_name().and_then(|s| s.to_str()) {
-            Some(s) => s.to_string(),
-            None => continue,
-        };
-        const RUNTIME: &[&str] = &["zown_rt", "zown_vm", "zown_parser", "zown_ast", "zown_lexer"];
-        if !fname.starts_with("libzown_") || !fname.ends_with(".rlib") {
-            continue;
-        }
-        let rest = &fname["lib".len()..fname.len() - ".rlib".len()];
-        let name = match rest.rsplit_once('-') {
-            Some((name, _)) if RUNTIME.contains(&name) => name.to_string(),
-            _ => continue,
-        };
-        let modified = path
-            .metadata()
-            .and_then(|m| m.modified())
-            .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
-        match best.get(&name) {
-            Some((prev, _)) if *prev > modified => {}
-            _ => {
-                best.insert(name, (modified, path));
+    for dir in dirs {
+        for ent in fs::read_dir(dir).map_err(|e| format!("cannot read {}: {e}", dir.display()))? {
+            let path = ent.map_err(|e| e.to_string())?.path();
+            let fname = match path.file_name().and_then(|s| s.to_str()) {
+                Some(s) => s.to_string(),
+                None => continue,
+            };
+            const RUNTIME: &[&str] = &[
+                "zown_rt",
+                "zown_vm",
+                "zown_parser",
+                "zown_ast",
+                "zown_lexer",
+            ];
+            if !fname.starts_with("libzown_") || !fname.ends_with(".rlib") {
+                continue;
+            }
+            let rest = &fname["lib".len()..fname.len() - ".rlib".len()];
+            let name = match rest.rsplit_once('-') {
+                Some((name, _)) if RUNTIME.contains(&name) => name.to_string(),
+                _ => continue,
+            };
+            let modified = path
+                .metadata()
+                .and_then(|m| m.modified())
+                .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+            match best.get(&name) {
+                Some((prev, _)) if *prev > modified => {}
+                _ => {
+                    best.insert(name, (modified, path));
+                }
             }
         }
     }
     if !best.contains_key("zown_rt") {
         return Err(format!(
-            "libzown_rt-*.rlib not found in {} (build zownc first)",
-            dir.display()
+            "libzown_rt-*.rlib not found under {} (build zownc first)",
+            dirs.first()
+                .map(|d| d.display().to_string())
+                .unwrap_or_default()
         ));
     }
     Ok(best
@@ -937,7 +1015,10 @@ fn find_rustc() -> Result<PathBuf, String> {
         return Ok(path);
     }
     if let Ok(home) = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")) {
-        let candidate = PathBuf::from(home).join(".cargo").join("bin").join(rustc_name());
+        let candidate = PathBuf::from(home)
+            .join(".cargo")
+            .join("bin")
+            .join(rustc_name());
         if candidate.exists() {
             return Ok(candidate);
         }
@@ -946,7 +1027,11 @@ fn find_rustc() -> Result<PathBuf, String> {
 }
 
 fn rustc_name() -> &'static str {
-    if cfg!(windows) { "rustc.exe" } else { "rustc" }
+    if cfg!(windows) {
+        "rustc.exe"
+    } else {
+        "rustc"
+    }
 }
 
 fn which_on_path(name: &str) -> Result<PathBuf, ()> {
