@@ -252,7 +252,7 @@ resolves a dependency named by its BLAKE3 in a local directory.
 A load of an unmapped page stores `0xF1` at `0x7E00` and halts. The
 real-mode sector is still `zownc bare`.
 
-**Next is M39:** freeze the kernel demo (M34–M38 ✅). The map is
+**Next:** the release tracks in [`docs/RELEASE_PLAN.md`](docs/RELEASE_PLAN.md) (kernel demo frozen, M34–M39 ✅). The map is
 [`docs/PLAN.md`](docs/PLAN.md); agents start at [`AGENTS.md`](AGENTS.md). The
 whole vision is [`docs/DESIGN.md`](docs/DESIGN.md), and the phases are
 [`docs/ROADMAP.md`](docs/ROADMAP.md).

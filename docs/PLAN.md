@@ -86,6 +86,7 @@ Legend: ✅ done · 🔄 in progress · ⏳ next up · ⬜ not started
 | M31 | Media | ✅ | `op` decodes one narrowband packet. `av` decodes one still. Encode is M33 |
 | M32 | Kernel | ✅ | `zownc kern` boots in long mode. Four PIT ticks mark one VGA cell. An unmapped load stores `0xF1` at `0x7E00` and halts. The real-mode sector still builds |
 | M33 | Encode the two fixtures | ✅ | `ve` round-trips the 16×16 still. `oe` round-trips the narrowband PCM |
+| M39 | Kernel freeze | ✅ | SPEC §29 states the whole kernel contract and what it does not isolate. M32–M38 are a tech preview; drivers continue in G11 |
 | M38 | `write` syscall | ✅ | `syscall` 1 copies up to 80 bytes to VGA row 23 after validating the range. A pointer into the kernel-only page returns `-1` and prints nothing. The handler runs on its own kernel stack (user `RSP` may be `0`) |
 | M37 | Two tasks | ✅ | Ring 3 runs with IF set. The timer swaps two tasks' saved RIP/RSP on every tick from ring 3. Both counters (`0x7E20`, `0x7E24`) are non-zero. Tick 12 sends the running task to the `0x5000` load |
 | M36 | `syscall` | ✅ | Ring 3 runs `syscall` with 42. The kernel stores it at `0x7E14`, returns `0x77`, and `sysretq` lands in ring 3, which stores the result at `0x7E15` |
@@ -1009,7 +1010,7 @@ the milestone noted.
 
 ## Immediate next actions (pick up here)
 
-1. **M39 — freeze the kernel demo.** Documentation only (RELEASE_PLAN M39). Then Track G and the G11 drivers.
+1. **Release tracks.** Kernel demo frozen (M39). Next: RELEASE_PLAN Track B (R6–R10), then Track G features (`FEATURE_COMPLETION.md`).
 2. **Carry-over:** Ryu/Grisu `$fmt_f64` for non-dyadic fractions; WASM lane
    ops (refused today). `tele.errors` stays authored; `zown doc` prints the
    field and does not infer codes from `ty`/`rq`/`??`.

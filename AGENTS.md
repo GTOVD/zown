@@ -232,7 +232,7 @@ one config-18 mono packet to 960 s16le bytes, and `av` decodes one still.
 those pixels. `oe` writes one config-18 mono packet and `op` returns the
 same 960 s16le bytes. Empty is `BOUNDS`. Any other length is `UNSUPPORTED`.
 **M35 ✅** — user code faults on a supervisor-only page (error `5`) and returns
-to ring 3. **M36 ✅** — one `syscall`/`sysret` round trip. **M37 ✅** — two ring-3 tasks switched by the timer. **M38 ✅** — a validated `write` syscall on its own kernel stack. Next is **M39** (freeze the kernel demo). The map is in `docs/PLAN.md`.
+to ring 3. **M36 ✅** — one `syscall`/`sysret` round trip. **M37 ✅** — two ring-3 tasks switched by the timer. **M38 ✅** — a validated `write` syscall on its own kernel stack. **M39 ✅** — SPEC §29 freezes the kernel contract. The work list is `docs/RELEASE_PLAN.md` and `docs/FEATURE_COMPLETION.md`. The map is in `docs/PLAN.md`.
 On Windows without Visual C++, `cargo` needs
 `RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu`. No maintainer decisions are
 open; the decision log is in `PLAN.md`.

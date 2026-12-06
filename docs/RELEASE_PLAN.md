@@ -161,7 +161,7 @@ size in `kern_boot.py` (`xp /32bx`) if you pass `0x7E1F`.
   stack. Switch to a fixed kernel stack (`0x6E000`) on entry and back before
   `sysretq`. Done when: boot unchanged and a test overwrites user `RSP` with
   a non-mapped value before `syscall`, still returns.
-- [ ] **M39. Freeze.** `docs/PLAN.md` M32–M38 marked *tech preview*; SPEC §29
+- [x] **M39. Freeze.** `docs/PLAN.md` M32–M38 marked *tech preview*; SPEC §29
   states exactly what the kernel does and does not isolate (one page, no
   per-task tables). Add a `conformance/kern_boot.py` header comment listing the
   report bytes `0x7E00–0x7E21`. No new behaviour.

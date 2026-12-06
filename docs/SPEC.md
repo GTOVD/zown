@@ -1379,6 +1379,17 @@ It enters 64-bit mode with paging on. The first page tables identity-map the low
 
 The programmable interval timer is wired to IRQ 0, about 1 kHz. The fourth tick stores the character `4` at row 24, column 0. The count is also the qword at `0x7E08`.
 
-The kernel then installs a page table that leaves physical page `0x5000` not present and loads that address. The page-fault handler stores `0xF1` at `0x7E00`, the faulting address at `0x7E04`, and the character `F` in the next status cell. It halts. A reset is not the report. The module is that load, on a page table the kernel owns. It is not a separate privilege ring, not a shell, and not a driver.
+The kernel then installs a page table that leaves physical page `0x5000` not present and loads that address. The page-fault handler stores `0xF1` at `0x7E00`, the faulting address at `0x7E04`, and the character `F` in the next status cell. It halts. A reset is not the report. From M34 that load is made by user code at CPL 3 (below). It is not a shell and not a driver.
 
 `conformance/kern_boot.py` boots the image in QEMU and reads the line, the tick cell, and the fault. `zownc bare` is unchanged.
+
+### Ring 3, `syscall`, two tasks — **implemented (M34–M38, tech preview)**
+
+The same image continues past the fourth tick. This section is the whole contract; the kernel is a demonstration of privilege separation, not an operating system.
+
+- **Ring switch (M34).** The GDT has user data (`0x2B` with RPL 3), user code64 (`0x33`) and a 64-bit TSS (`0x38`, `RSP0 = 0x70000`). `ltr` loads it. `iretq` enters user code with `RFLAGS = 0x202`.
+- **Isolation (M35).** Page-table entries are present, writable and user-accessible, except the page at `0x30000`, which has no user bit. A user read of it is `#PF` with error code `5`. The handler records it and steps over the 2-byte load. Nothing else is protected: every other page of the low 2 MiB, including kernel code and data, is user-accessible. **This is not memory isolation.** There are no per-task page tables.
+- **`syscall` (M36, M38).** EFER.SCE, STAR `0x00200018`, LSTAR, SFMASK = IF. The handler saves the user `RSP` at `0x7E50` and runs on the kernel stack `0x6E000`. Number `1` is `write(rdi, rsi)`: `rsi <= 80`, `rdi + rsi <= 0x200000`, and the range clear of `0x30000..0x30FFF`, else `rax = -1`. A good call writes the bytes to VGA row 23 (attribute 7) and returns the length. Any other number stores AL at `0x7E14` and returns `0x77`. The handler clobbers `rax rcx rdx rsi rdi r8 r11`. There is no syscall table, and a user pointer into an unmapped page faults in the kernel (no fixup).
+- **Two tasks (M37).** Two user routines increment dwords at `0x7E24` and `0x7E20`. On each timer tick from ring 3 (ticks 5 to 11) the handler swaps the saved `RIP` and `RSP` with a slot at `0x7E40`/`0x7E48`. Only `rax` and `rdx` are saved, which is enough because the tasks touch no registers. At tick 12 the running task is sent to the `0x5000` load, which ends the run with the `0xF1` report.
+- **Report area.** `0x7E00` `F1` fault / `EE` unexpected vector / `E0` a present page; `0x7E01` `64` long mode; `0x7E04` CR2; `0x7E08` tick count (12); `0x7E10` faulting CS (`0x33`); `0x7E11` its error code (`4`); `0x7E12` kernel-page error code (`5`); `0x7E14` syscall number; `0x7E15` its result (`0x77`); `0x7E16` bad `write` result (`0xFF`); `0x7E17` good `write` result (`2`); `0x7E20` and `0x7E24` task counters; `0x7E40`/`0x7E48` the other task's saved `RIP`/`RSP`; `0x7E50` the user `RSP` during a syscall.
+- **Not provided:** per-task address spaces, a scheduler beyond swap-on-tick, general register save, a syscall table, user-memory fault recovery, SMP, a shell, drivers. Drivers are G11 in `FEATURE_COMPLETION.md`.

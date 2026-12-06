@@ -6,6 +6,13 @@
 column 0 is `4`. A load of the unmapped page at `0x5000` stores `0xF1` at
 `0x7E00` and `F` in the next cell. The kernel halts. It does not reset.
 
+From M34 the load runs at CPL 3, after `syscall` and `write` calls and two
+timer-switched tasks. Report bytes (SPEC §29): 0x7E00 F1; 0x7E01 0x64;
+0x7E04 CR2; 0x7E08 ticks (12); 0x7E10 CS (0x33); 0x7E11 error (4);
+0x7E12 kernel-page error (5); 0x7E14 syscall number (0x2A); 0x7E15 its result
+(0x77); 0x7E16 bad write (0xFF); 0x7E17 good write (2); 0x7E20 and 0x7E24 task
+counters (both non-zero). VGA row 23 reads "ok".
+
 Usage:
     python3 conformance/kern_boot.py
 """
