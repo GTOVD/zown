@@ -41,11 +41,16 @@ what you cannot show*. So, by default:
 - **Language-level and software-complete** is the bar: a real, tested software
   implementation of each feature (software GPU pipeline, PCM codecs, loopback
   and in-process multi-node mesh, simulated clock).
-- **Host adapters** for physical devices (a real GPU through `wgpu`, a sound
-  card, a camera, a radio/LAN beyond loopback+IPv6 UDP, a real DHT on the
-  internet) are task **F60** and are **optional for the tag**: each is a
-  separate crate behind a capability, off by default, and never changes a
-  golden.
+- **Hardware control is REQUIRED for the tag** (maintainer decision
+  2026-12-06). Software equivalents stay the golden reference, and real
+  devices are added **beside** them as host adapters (G10, F60a–F60i) and as
+  kernel drivers (G11, F64–F71). Each adapter sits behind a capability and a
+  cargo feature, is off by default, and never changes a golden. Because CI
+  runners have no devices, every adapter has (a) a deterministic fake used in
+  CI and (b) a **hardware check** the maintainer runs on a real machine; the
+  tag needs a signed-off line per adapter in `docs/HARDWARE_SIGNOFF.md`
+  (task F72). An agent must not tick an adapter whose real-device check was
+  never run.
 - ONNX import is limited to a documented operator subset (F32).
 - If the maintainer wants any default changed, edit this section; do not decide
   in code.
@@ -244,13 +249,43 @@ what you cannot show*. So, by default:
   "print only" (arithmetic, loops, the M38 `write` syscall) so a Zown
   program runs as the user task. Depends on Track D (M37–M38).
 
-## G10 — Optional host adapters (not required for the tag)
+## G10 — Host hardware adapters (REQUIRED for the tag)
 
-- [ ] **F60.** One crate per adapter, each behind a capability and a cargo
-  feature, none changing goldens: `zown-host-gpu` (`wgpu`), `zown-host-audio`
-  (a sound-card sink for the `oe`/`op` PCM), `zown-host-net` (non-loopback
-  IPv6), `zown-host-cam` (stub-free: a real capture or not shipped).
-  Each gets a smoke test that is skipped when no device exists.
+Common shape for every F60 task: a new crate `zownc/crates/zown-host-<x>`, a
+cargo feature `host-<x>`, a Zown capability letter (pick a free one, record in
+`AUDIT.md`), a SPEC section marked implemented, a **fake** backend that the
+goldens use (deterministic), a real backend, an `errors_v2` golden for "no
+device" (`BOUNDS` with hint, never a crash), and a line in
+`docs/HARDWARE_SIGNOFF.md` with the exact command the maintainer runs.
+
+- [ ] **F60a. Adapter framework.** Trait `Device { open, close, caps }`, the
+  capability check, the fake registry, `zown devices` listing what is
+  present. No real device yet.
+- [ ] **F60b. GPU (real).** `wgpu` backend for `GpuBuffer`/`GpuPipeline`/
+  `RenderPass` (F13–F15). Shader subset (F14) compiles to WGSL **internally**
+  (the language still has no WGSL). Hardware check: render the F14 gradient
+  to a window or offscreen and compare to the software pixels within
+  tolerance 0 (integer shader) — a mismatch is a bug in the adapter.
+- [ ] **F60c. Window + input (real).** Native window, pointer and key events
+  into the existing `ui` input words (§25), driven by the retained scene
+  graph (F11). Check: click a button, see the handler run.
+- [ ] **F60d. Audio out (real).** Sound-card sink for the PCM that `op`/`oe`
+  produce (48 kHz s16le mono). Check: play the golden Opus fixture, listen.
+- [ ] **F60e. Audio in (real).** Microphone capture into a `buf`. Check:
+  record 1 s, `oe`-encode, `op`-decode, play back.
+- [ ] **F60f. Camera (real).** Frame capture into I420 `buf` that `ve` can
+  encode. Check: capture one 16×16 downscaled frame.
+- [ ] **F60g. Network (real).** Non-loopback IPv6 + IPv4 fallback for
+  `ZownTransport` (F34–F37) and LAN discovery (multicast `ff02::` beacon of the
+  signed peer list). Check: two machines on one LAN find each other and
+  exchange a bundle.
+- [ ] **F60h. Storage (real).** The §6 embedded store on a real block device
+  or file with `fsync` ordering tests and a power-loss simulation (kill the
+  process at every write step; reopen must be consistent or `INTEGRITY_FAIL`,
+  never silently wrong).
+- [ ] **F60i. Clock, RNG, sensors.** Real monotonic/wall clock (`tm`), OS
+  CSPRNG already in F28, battery/thermal read as typed values (read-only).
+  Check: values move over time.
 
 ## Suggested order (so each task has what it needs)
 
@@ -264,15 +299,50 @@ G7 F42,F43 (needs F33) → F44 → F45 → F46 → F47 → F48 → F49
 G8 F50 → F51 → F52,F53 → F54 → F55 (needs G7)
 G9 F56–F59,F61 anytime after the feature they cover; F62 anytime; F63 after M38
 F30 (mutable refs) after a maintainer review of the rules
-F32 after F22; F60 last and optional
+F32 after F22
+G10 F60a first, then each F60b–i after the feature it drives (b after F15,
+    c after F11, d/e after codecs, g after F37)
+G11 kernel drivers after M39 (Track D): F64 → F65 → ... → F71, then F72
 ```
 
 Interleave with `RELEASE_PLAN.md` Tracks A–F. Do not run R16 (release notes)
 or R19+ until every F task is ticked or moved out by the maintainer.
 
+## G11 — Kernel hardware control (bare metal, QEMU first, then real iron)
+
+Builds on Track D (M37–M39). QEMU is the CI target; each driver has a QEMU
+check in `conformance/kern_boot.py` (or a sibling runner) and a real-hardware
+check in `docs/HARDWARE_SIGNOFF.md`. Keep every report byte documented in the
+header of `kern_boot.py`. The kernel is still single-core unless F69 says
+otherwise.
+
+- [ ] **F64. Framebuffer.** Replace VGA text-only with a linear framebuffer
+  (Multiboot2/UEFI GOP or VBE set before long mode). The `ui` software
+  pipeline paints a golden 64×64 test card; QEMU `screendump` hash matches the
+  oracle PPM.
+- [ ] **F65. Keyboard + mouse.** PS/2 first (QEMU), then USB HID via xHCI
+  (F67). Events reach a user task through a syscall (`read_event`) and the
+  `ui` input words. Check: QEMU `sendkey` produces the expected event bytes.
+- [ ] **F66. Timer + RTC + HPET/APIC.** Local APIC timer replaces the PIT;
+  RTC gives wall time (`tm` in the kernel). Check: tick rate within 1 %.
+- [ ] **F67. PCI + xHCI (USB).** Enumerate PCI; xHCI controller init; one HID
+  device. QEMU `-device qemu-xhci -device usb-kbd`.
+- [ ] **F68. Block storage.** AHCI/NVMe (pick NVMe; QEMU `-device nvme`).
+  The F60h store runs on it; power-loss test by killing QEMU mid-write.
+- [ ] **F69. Network card.** virtio-net (QEMU) then one real NIC family
+  (Intel e1000e). A minimal IPv6 + UDP stack under `ZownTransport`. Check:
+  two QEMU guests on a socket netdev exchange a bundle.
+- [ ] **F70. Audio.** Intel HDA (QEMU `-device intel-hda -device hda-duplex`)
+  playing the golden PCM; capture into a `buf`.
+- [ ] **F71. GPU / display.** virtio-gpu (QEMU) for 2D scanout; a real GPU
+  stays on the host adapter side unless the maintainer lists a target card.
+- [ ] **F72. Hardware sign-off file.** `docs/HARDWARE_SIGNOFF.md` lists every
+  F60/F64–F71 item, the exact command, the machine model, the date, and the
+  maintainer's initials. The tag is blocked while any line is blank.
+
 ## Honest size
 
-This is the bulk of the project, not a polish pass: roughly 60 slices, several
+This is the bulk of the project, not a polish pass: roughly 80 slices, several
 (F34–F41 transport and DHT, F22/F32 models, F30 references, F55 end to end)
 each comparable to an existing multi-slice milestone. Keep slices small, keep
 the gate green, and write down every stop. A feature that cannot meet the

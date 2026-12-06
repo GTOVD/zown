@@ -13,17 +13,17 @@ design-only). It ships:
 
 1. The language v0.2 with **every SPEC Part II and DESIGN feature implemented**
    to the definition in [`FEATURE_COMPLETION.md`](FEATURE_COMPLETION.md)
-   (Track G, tasks F1–F63). Nothing in SPEC is left *design-only* at the tag
+   (Track G, tasks F1–F72). Nothing in SPEC is left *design-only* at the tag
    unless the maintainer moves it out in writing.
 2. The Python oracle (`zown`, installable with `pip install .`).
 3. The Rust toolchain `zownc` (VM, checker, Cranelift native, WASM v0.1 + the
    v2 subset) as source plus prebuilt binaries from CI for Linux and Windows.
 4. The long-mode kernel (`zownc kern`) running a Zown program in ring 3.
 
-It does **not** ship, by default: SMP, a shell, wire-compatible QUIC, and
-physical-device drivers (those are optional host adapters, F60). Say so in the
-release notes (R16). Hardware scope is a maintainer decision recorded in
-`FEATURE_COMPLETION.md` → *Scope decisions*.
+It does **not** ship: SMP, a shell, or wire-compatible QUIC. It **does** ship
+hardware control (maintainer decision 2026-12-06): host adapters F60a–i and
+kernel drivers F64–F71, each signed off on real hardware in
+`docs/HARDWARE_SIGNOFF.md` (F72). Say all of this in the release notes (R16).
 
 ## Rules for the executing agent
 
@@ -127,7 +127,7 @@ Expected today: 152 unit tests; goldens 20 / 130 / 18; parity 95 / 150 / 95 /
   renamed, tick this and remove the word "provisional" from SPEC Part II's
   header.
 
-## Track D — Kernel to a defensible demo (QEMU only, `kern.rs` + `kern_boot.py`)
+## Track D — Kernel to a defensible demo (QEMU only, `kern.rs` + `kern_boot.py`; drivers continue in G11)
 
 Each task keeps `kern_boot.py` and `bare_boot.py` green and adds one check.
 Report area is `0x7E00`; new bytes go at the next free offset, bump the dump
@@ -191,7 +191,7 @@ size in `kern_boot.py` (`xp /32bx`) if you pass `0x7E1F`.
 
 ## Track G — Feature completion
 
-Moved to [`FEATURE_COMPLETION.md`](FEATURE_COMPLETION.md) (F1–F63). It is the
+Moved to [`FEATURE_COMPLETION.md`](FEATURE_COMPLETION.md) (F1–F72, including hardware). It is the
 largest track. **R20 requires every F task ticked or moved out by the
 maintainer.** Tick them in that file, and mirror the Status Board in `PLAN.md`.
 
