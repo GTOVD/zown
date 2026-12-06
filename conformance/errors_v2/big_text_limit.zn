@@ -1,0 +1,2 @@
+# More than 400000 digits to `b` is BOUNDS; nothing is parsed.
+$1$ 400001 rp b

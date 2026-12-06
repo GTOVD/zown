@@ -43,7 +43,7 @@ live on the stack, costing zero tokens to name.
 | Type   | Example                | Notes                                        |
 |--------|------------------------|----------------------------------------------|
 | int    | `42`                   | **checked 64-bit** signed integer (`-2^63 .. 2^63-1`); a result outside the range is an `OVERFLOW` error, never a silent wrap |
-| big    | `42 b` · `$digits$ b`  | arbitrary precision, exact; the explicit opt-in (§11) |
+| big    | `42 b` · `$digits$ b`  | arbitrary precision, exact, at most 1048576 bits; the explicit opt-in (§11) |
 | float  | `3.14`                 | IEEE-754 binary64; whole-valued results that fit `int` collapse back to int |
 | str    | `$hello$`              | bounded by `$ ... $`                          |
 | block  | `[ ... ]`              | a first-class quotation (deferred code)       |
@@ -792,7 +792,8 @@ backend must reproduce the row or fail with `UNSUPPORTED` — never diverge sile
 |-----------|---------|--------|
 | `int` result outside `[-2^63, 2^63-1]` (`+ - * _ ab pw fl ce rd n`) | trap `OVERFLOW` | `errors_v2/int_overflow`, `pw_overflow`, `n_overflow` |
 | integer literal beyond `int` | lex trap `OVERFLOW` | `errors_v2/lit_overflow` |
-| `big` arithmetic | exact, unbounded (value) | `cases_v2/big_arith` |
+| `big` arithmetic | exact, up to 1048576 bits (value) | `cases_v2/big_arith` |
+| a `big` result of more than 1048576 bits (`+ - * pw b`), or a digit string longer than 400000 characters given to `b` | trap `BOUNDS` | `errors_v2/big_pw_limit`, `big_mul_limit`, `big_text_limit` |
 | width policy result (`wr st ck`) | `int` for widths inside `int` (including `iz`), `big` for `u64 ix ux uz` | `cases_v2/int_checked`, `ptr` |
 | division / modulo by zero — int, big, **and float** | trap `DIV_ZERO` | `errors/divzero`, `errors_v2/float_divzero` |
 | zero to a negative power | trap `DIV_ZERO` | (unit test) |
@@ -862,7 +863,7 @@ backend must reproduce the row or fail with `UNSUPPORTED` — never diverge sile
 | `ps` on a borrowed collection | trap `TYPE_MISMATCH` | `errors_v2/list_borrow` |
 | `pk` or `ky` on a value that is not a node | trap `TYPE_MISMATCH` | (unit test) |
 | a pointer or key misses, or the button has no handler | the event is dropped | `cases_v2/click` |
-| resource exhaustion (a `big` too large, a non-terminating loop) | *implementation-defined limits*; not UB (the runtime may trap or keep running) | — |
+| resource exhaustion (a non-terminating loop, recursion depth) | *implementation-defined limits*; not UB (the runtime may trap or keep running). A `big` too large is **not** in this row: it is the `BOUNDS` row above | — |
 | empty `av` or `ve` buf | trap `BOUNDS` | `errors_v2/av_empty`, `ve_empty` |
 | `av` of an OBU whose size runs past the buffer | trap `INTEGRITY_FAIL` (kind `run`) | `errors_v2/av_trunc` |
 | `ve` of a buf that is not 384 bytes | trap `UNSUPPORTED` | `errors_v2/ve_size` |

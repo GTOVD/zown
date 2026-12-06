@@ -221,6 +221,18 @@ def is_num(v: Any) -> bool:
     return not isinstance(v, bool) and isinstance(v, (int, float, Big))
 
 
+BIG_MAX_BITS = 1 << 20          # SPEC §19: a big result may not exceed 1048576 bits
+BIG_MAX_DIGITS = 400_000          # and `b` will not parse a longer digit string
+
+
+def big_check(vm: "VM", n: int, op: str, pos: Pos) -> Big:
+    """Wrap an exact integer as a `big`, trapping BOUNDS past the budget."""
+    if n.bit_length() > BIG_MAX_BITS:
+        raise vm.err(BOUNDS, f"`{op}` big result exceeds {BIG_MAX_BITS} bits",
+                     op=op, pos=pos, hint="a big is limited to 1048576 bits (SPEC §19)")
+    return Big(n)
+
+
 def ival(v: Any) -> Any:
     """Unwrap a big to its Python int; other values pass through."""
     return v.v if isinstance(v, Big) else v
@@ -494,9 +506,13 @@ def _numeric(vm: VM, op: str, pos: Pos, a: Any, b: Any, fn) -> Any:
     _require_nums(vm, op, pos, a, b)
     if isinstance(a, float) or isinstance(b, float):
         return fn(vm.to_float(op, pos, a), vm.to_float(op, pos, b))
-    r = fn(ival(a), ival(b))
     if isinstance(a, Big) or isinstance(b, Big):
-        return Big(r)
+        x, y = ival(a), ival(b)
+        if op == "*" and x and y and x.bit_length() + y.bit_length() - 1 > BIG_MAX_BITS:
+            raise vm.err(BOUNDS, f"`*` big result exceeds {BIG_MAX_BITS} bits",
+                         op="*", pos=pos, hint="a big is limited to 1048576 bits (SPEC §19)")
+        return big_check(vm, fn(x, y), op, pos)
+    r = fn(ival(a), ival(b))
     return vm.int_result(op, pos, r)
 
 

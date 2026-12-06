@@ -1,0 +1,2 @@
+# A big result past 1048576 bits is BOUNDS, refused before it is computed.
+2 b 1048576 pw

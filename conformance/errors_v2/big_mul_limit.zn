@@ -1,0 +1,3 @@
+# 2^524288 is 524289 bits. Its square would be 1048577: BOUNDS.
+2 b 524288 pw :x
+x x *

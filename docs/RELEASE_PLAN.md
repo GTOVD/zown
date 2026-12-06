@@ -87,7 +87,7 @@ Expected today: 152 unit tests; goldens 20 / 130 / 18; parity 95 / 150 / 95 /
 
 ## Track B — Correctness debts that a user would hit
 
-- [ ] **R6. `big` budget.** PLAN debt: `2 b 1000000000 pw` allocates ~125 MB.
+- [x] **R6. `big` budget.** PLAN debt: `2 b 1000000000 pw` allocates ~125 MB.
   Add a fixed limit (recommended: results above 1 MiB of limbs →
   `BOUNDS` `.zerr`, new row in SPEC §19, golden in `conformance/errors_v2/`,
   same limit in `zownc/crates/zown-vm`). Order: SPEC row → oracle → golden

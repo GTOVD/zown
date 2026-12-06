@@ -779,6 +779,18 @@ def test_capflow_shadowed_words_are_honored():
     assert len(_denied("5 :gr  `s [ `s rq ] gr")) == 1  # nothing can ever be granted
 
 
+def test_big_limit_is_exactly_1048576_bits():
+    # 2^1048575 is 1048576 bits: allowed. One more doubling is not.
+    out, _ = run("2 b 1048575 pw :x 7 .")
+    assert out == "7\n"
+    _fails("2 b 1048575 pw 2 *", BOUNDS, "*")
+    _fails("2 b 1048576 pw", BOUNDS, "pw")
+    _fails("$1$ 400001 rp b", BOUNDS, "b")
+    # small bigs and the promotion rule are untouched
+    out, _ = run("2 b 100 pw .")
+    assert out == "1267650600228229401496703205376\n"
+
+
 def test_versions_agree_across_python_and_rust():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     import re as _re

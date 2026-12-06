@@ -200,7 +200,11 @@ def b_pow(vm, pos: Pos) -> None:
             vm.push(0.0)  # 1/huge underflows to 0.0
         return
     if isinstance(a, Big) or isinstance(e, Big):
-        vm.push(Big(av ** ev))  # exact and unbounded
+        from .vm import BIG_MAX_BITS, big_check
+        if abs(av) > 1 and (abs(av).bit_length() - 1) * ev >= BIG_MAX_BITS:
+            raise vm.err(BOUNDS, f"`pw` big result exceeds {BIG_MAX_BITS} bits",
+                         op="pw", pos=pos, hint="a big is limited to 1048576 bits (SPEC §19)")
+        vm.push(big_check(vm, av ** ev, "pw", pos))
         return
     # int ** int must fit the checked int; refuse early rather than compute a giant.
     if abs(av) >= 2 and ev > 63:
@@ -310,7 +314,11 @@ def b_big(vm, pos: Pos) -> None:
                          op="b", pos=pos, hint="round/floor first")
         vm.push(Big(int(v)))
     elif isinstance(v, str):
-        vm.push(Big(_parse_int_text(vm, "b", pos, v.strip())))
+        from .vm import BIG_MAX_DIGITS, big_check
+        if len(v) > BIG_MAX_DIGITS:
+            raise vm.err(BOUNDS, f"`b` digit string is longer than {BIG_MAX_DIGITS}",
+                         op="b", pos=pos, hint="a big is limited to 1048576 bits (SPEC §19)")
+        vm.push(big_check(vm, _parse_int_text(vm, "b", pos, v.strip()), "b", pos))
     else:
         raise vm.err(TYPE_MISMATCH, f"`b` expected a number or digit string, got {type_name(v)}",
                      op="b", pos=pos)

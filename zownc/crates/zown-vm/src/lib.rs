@@ -47,6 +47,10 @@ pub use value::{UiHandler, Value};
 /// Nested block invocations before a structured `STACK_OVERFLOW` (SPEC §19).
 /// Loops (`;`) do not accumulate depth: each condition and body returns.
 const MAX_INVOKE_DEPTH: u32 = 128;
+/// SPEC §19: a `big` result may not exceed this many bits.
+const BIG_MAX_BITS: u32 = 1 << 20;
+/// `b` will not parse a longer digit string.
+const BIG_MAX_DIGITS: usize = 400_000;
 
 /// A top-level diagnostic: a parse/lex error or a runtime error.
 #[derive(Debug)]
@@ -779,12 +783,24 @@ impl Vm {
             return Ok(Value::Float(r));
         }
         let (av, bv) = (a.to_bigint().unwrap(), b.to_bigint().unwrap());
+        let big = a.is_big() || b.is_big();
+        if big
+            && matches!(which, Bin::Mul)
+            && !av.is_zero()
+            && !bv.is_zero()
+            && av.bit_len() + bv.bit_len() - 1 > BIG_MAX_BITS
+        {
+            return Err(self.big_limit(op));
+        }
         let r = match which {
             Bin::Add => av.add(&bv),
             Bin::Sub => av.sub(&bv),
             Bin::Mul => av.mul(&bv),
         };
-        if a.is_big() || b.is_big() {
+        if big {
+            if r.bit_len() > BIG_MAX_BITS {
+                return Err(self.big_limit(op));
+            }
             Ok(Value::Big(r))
         } else {
             self.fit_int(op, r)
@@ -1513,6 +1529,15 @@ impl Vm {
         Ok(())
     }
 
+    fn big_limit(&self, op: &str) -> RunError {
+        self.err(
+            BOUNDS,
+            format!("`{op}` big result exceeds {BIG_MAX_BITS} bits"),
+            Some(op.into()),
+            "a big is limited to 1048576 bits (SPEC §19)",
+        )
+    }
+
     fn pow_big(&mut self, base: &BigInt, exp: &BigInt) -> Result<(), RunError> {
         if exp.is_zero() || base == &BigInt::one() {
             self.push(Value::Big(BigInt::one()));
@@ -1531,15 +1556,16 @@ impl Vm {
             }));
             return Ok(());
         }
-        let n = exp.to_u32().ok_or_else(|| {
-            self.err(
-                OVERFLOW,
-                "`pw`: exponent does not fit the runtime's big-pow budget".into(),
-                Some("pw".into()),
-                "",
-            )
-        })?;
-        self.push(Value::Big(base.pow_u32(n)));
+        // |base| > 1 here. The result has at least (bits - 1) * exp bits.
+        let n = match exp.to_u32() {
+            Some(n) if (base.bit_len() as u64 - 1) * (n as u64) < BIG_MAX_BITS as u64 => n,
+            _ => return Err(self.big_limit("pw")),
+        };
+        let r = base.pow_u32(n);
+        if r.bit_len() > BIG_MAX_BITS {
+            return Err(self.big_limit("pw"));
+        }
+        self.push(Value::Big(r));
         Ok(())
     }
 
@@ -1653,7 +1679,16 @@ impl Vm {
                     ))
                 }
             },
+            Value::Str(s) if s.len() > BIG_MAX_DIGITS => {
+                return Err(self.err(
+                    BOUNDS,
+                    format!("`b` digit string is longer than {BIG_MAX_DIGITS}"),
+                    Some("b".into()),
+                    "a big is limited to 1048576 bits (SPEC §19)",
+                ))
+            }
             Value::Str(s) => match BigInt::parse_dec(s.trim()) {
+                Some(b) if b.bit_len() > BIG_MAX_BITS => return Err(self.big_limit("b")),
                 Some(b) => self.push(Value::Big(b)),
                 None => {
                     return Err(self.err(
