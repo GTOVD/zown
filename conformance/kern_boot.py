@@ -112,7 +112,7 @@ def boot(img: str) -> tuple[list[int], list[int], list[int], bytes]:
         flag: list[int] = []
         deadline = time.time() + 3
         while time.time() < deadline:
-            flag = _bytes(cmd("xp /32bx 0x7e00"))
+            flag = _bytes(cmd("xp /48bx 0x7e00"))
             if flag and flag[0] in (0xF1, 0xEE, 0xE0):
                 break
             time.sleep(0.05)
@@ -186,8 +186,10 @@ def check(name: str, src: str, text: str) -> None:
         raise BootFailure(f"{name}: kernel-page fault code is {flag[0x12:0x13]}, want 5")
     if flag[0x11] != 0x04:
         raise BootFailure(f"{name}: page-fault error code is {flag[0x11]:#x}, want 0x4")
-    if flag[8] != 4:
-        raise BootFailure(f"{name}: timer count is {flag[8]}")
+    if flag[8] != 12:
+        raise BootFailure(f"{name}: timer count is {flag[8]}, want 12")
+    if len(flag) < 0x28 or not any(flag[0x20:0x24]) or not any(flag[0x24:0x28]):
+        raise BootFailure(f"{name}: both tasks must have run, counters {flag[0x20:0x28]}")
     if len(status) < 4 or status[0] != ord("4") or status[1] != 0x07:
         raise BootFailure(f"{name}: tick cell is {status}")
     if status[2] != ord("F") or status[3] != 0x07:

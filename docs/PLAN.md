@@ -86,6 +86,7 @@ Legend: ✅ done · 🔄 in progress · ⏳ next up · ⬜ not started
 | M31 | Media | ✅ | `op` decodes one narrowband packet. `av` decodes one still. Encode is M33 |
 | M32 | Kernel | ✅ | `zownc kern` boots in long mode. Four PIT ticks mark one VGA cell. An unmapped load stores `0xF1` at `0x7E00` and halts. The real-mode sector still builds |
 | M33 | Encode the two fixtures | ✅ | `ve` round-trips the 16×16 still. `oe` round-trips the narrowband PCM |
+| M37 | Two tasks | ✅ | Ring 3 runs with IF set. The timer swaps two tasks' saved RIP/RSP on every tick from ring 3. Both counters (`0x7E20`, `0x7E24`) are non-zero. Tick 12 sends the running task to the `0x5000` load |
 | M36 | `syscall` | ✅ | Ring 3 runs `syscall` with 42. The kernel stores it at `0x7E14`, returns `0x77`, and `sysretq` lands in ring 3, which stores the result at `0x7E15` |
 | M35 | Kernel-only page | ✅ | User code loads supervisor-only `0x30000`: `#PF` error `5` at `0x7E12`, the handler steps over the load and returns to ring 3. Then the `0x5000` fault as in M34 |
 | M34 | Ring 3 | ✅ | The M32 kernel drops to CPL 3 through a TSS and `iretq`. The unmapped load faults from user code. `0x7E10` is CS `0x33`, `0x7E11` is error code `4` |
@@ -895,6 +896,15 @@ M31 media waits on bytes, files, and a stream.
 **Acceptance:** `kern_boot.py` boots both programs.
 **Not this slice:** a syscall table, a kernel stack switch (the handler runs on the user stack and touches no stack), or argument validation.
 
+### M37 — Two tasks
+**Depends on:** M36.
+**Goal:** the timer preempts ring 3 and two routines both make progress.
+
+- [x] **M37a–d.** `user2` and `taska` each loop on `inc dword [abs]` (no registers to save). User RFLAGS is `0x202`. The timer handler saves `rax`/`rdx`, ignores ticks from ring 0 apart from counting, swaps the saved RIP and RSP with the slot at `0x7E40`/`0x7E48` on ticks 5–11 from ring 3, and at tick 12 rewrites the saved RIP to `final` (the `0x5000` load). `kern_boot.py` requires a count of 12 and both counters non-zero.
+
+**Acceptance:** `kern_boot.py` boots both programs.
+**Not this slice:** saving general registers, per-task page tables, or a scheduler beyond round-robin on the tick.
+
 ---
 
 ## Open decisions
@@ -989,9 +999,7 @@ the milestone noted.
 
 ## Immediate next actions (pick up here)
 
-1. **M37 — a second task.** M36 has one user routine. Next is a second
-   ring-3 routine and a timer-driven switch between them, with a kernel
-   stack from the TSS. Decide the slice before coding.
+1. **M38 — `write`.** A validated `write` syscall (RELEASE_PLAN M38a–c).
 2. **Carry-over:** Ryu/Grisu `$fmt_f64` for non-dyadic fractions; WASM lane
    ops (refused today). `tele.errors` stays authored; `zown doc` prints the
    field and does not infer codes from `ty`/`rq`/`??`.

@@ -133,20 +133,20 @@ Each task keeps `kern_boot.py` and `bare_boot.py` green and adds one check.
 Report area is `0x7E00`; new bytes go at the next free offset, bump the dump
 size in `kern_boot.py` (`xp /32bx`) if you pass `0x7E1F`.
 
-- [ ] **M37a. Second task body.** Add label `user2` (loop: `inc byte [0x7E20]`,
+- [x] **M37a. Second task body.** Add label `user2` (loop: `inc byte [0x7E20]`,
   no registers) and make the existing user code loop `inc byte [0x7E21]` after
   its faults are handled. No switching yet. Done when: unit test in `kern.rs`
   asserts both labels resolve; boot still reports M34–M36 values.
-- [ ] **M37b. Interrupts in ring 3.** Run user code with `RFLAGS = 0x202`
+- [x] **M37b. Interrupts in ring 3.** Run user code with `RFLAGS = 0x202`
   (IF set) so the timer interrupts it; TSS `RSP0` already gives the stack.
   The timer handler must `EOI` and `iretq` back. Done when: tick count at
   `0x7E08` still ends at 4 and a user loop made progress between ticks.
-- [ ] **M37c. Switch on tick.** In the timer handler, swap the saved `RIP`
+- [x] **M37c. Switch on tick.** In the timer handler, swap the saved `RIP`
   and `RSP` in the interrupt frame between two slots (init slot 2 to
   `user2`/its own stack `0x66000`). Tasks use only memory increments, so no
   other state needs saving. Done when: after 12 ticks both `0x7E20` and
   `0x7E21` are non-zero; `kern_boot.py` asserts it.
-- [ ] **M37d. End of run.** After the tick budget, jump to the existing
+- [x] **M37d. End of run.** After the tick budget, jump to the existing
   `0x5000` fault so the run still ends with `0xF1`. Done when: all earlier
   assertions still pass.
 - [ ] **M38a. `write` syscall.** Syscall `1`: `rdi` = pointer, `rsi` = length.

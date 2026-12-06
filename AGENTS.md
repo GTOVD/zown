@@ -232,7 +232,7 @@ one config-18 mono packet to 960 s16le bytes, and `av` decodes one still.
 those pixels. `oe` writes one config-18 mono packet and `op` returns the
 same 960 s16le bytes. Empty is `BOUNDS`. Any other length is `UNSUPPORTED`.
 **M35 ✅** — user code faults on a supervisor-only page (error `5`) and returns
-to ring 3. **M36 ✅** — one `syscall`/`sysret` round trip. Next is **M37** (a second ring-3 task). The map is in `docs/PLAN.md`.
+to ring 3. **M36 ✅** — one `syscall`/`sysret` round trip. **M37 ✅** — two ring-3 tasks switched by the timer. Next is **M38** (a validated `write` syscall). The map is in `docs/PLAN.md`.
 On Windows without Visual C++, `cargo` needs
 `RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu`. No maintainer decisions are
 open; the decision log is in `PLAN.md`.
