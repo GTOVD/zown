@@ -58,6 +58,12 @@ jobs:
         working-directory: zownc
         run: cargo rustc -p zown-rt --crate-type staticlib
 
+      # the native-exe tests link against rlibs in target/debug/deps, which
+      # only a full build produces
+      - name: cargo build
+        working-directory: zownc
+        run: cargo build
+
       - name: cargo test zown-lexer
         if: always()
         working-directory: zownc
@@ -155,10 +161,6 @@ jobs:
         working-directory: zownc
         run: cargo test -p zown-cli -- --skip llvm_exe
 
-      # `cargo test` builds the test harness, not target/debug/zownc.
-      - name: cargo build
-        working-directory: zownc
-        run: cargo build
 
       - name: parity
         run: |
