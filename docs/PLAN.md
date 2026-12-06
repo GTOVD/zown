@@ -86,6 +86,7 @@ Legend: ✅ done · 🔄 in progress · ⏳ next up · ⬜ not started
 | M31 | Media | ✅ | `op` decodes one narrowband packet. `av` decodes one still. Encode is M33 |
 | M32 | Kernel | ✅ | `zownc kern` boots in long mode. Four PIT ticks mark one VGA cell. An unmapped load stores `0xF1` at `0x7E00` and halts. The real-mode sector still builds |
 | M33 | Encode the two fixtures | ✅ | `ve` round-trips the 16×16 still. `oe` round-trips the narrowband PCM |
+| M36 | `syscall` | ✅ | Ring 3 runs `syscall` with 42. The kernel stores it at `0x7E14`, returns `0x77`, and `sysretq` lands in ring 3, which stores the result at `0x7E15` |
 | M35 | Kernel-only page | ✅ | User code loads supervisor-only `0x30000`: `#PF` error `5` at `0x7E12`, the handler steps over the load and returns to ring 3. Then the `0x5000` fault as in M34 |
 | M34 | Ring 3 | ✅ | The M32 kernel drops to CPL 3 through a TSS and `iretq`. The unmapped load faults from user code. `0x7E10` is CS `0x33`, `0x7E11` is error code `4` |
 
@@ -885,6 +886,15 @@ M31 media waits on bytes, files, and a stream.
 **Acceptance:** `kern_boot.py` boots both programs.
 **Not this slice:** `syscall`, a second task, or per-task tables. Only one page is protected.
 
+### M36 — `syscall`
+**Depends on:** M35.
+**Goal:** one round trip through the fast system-call path.
+
+- [x] **M36a.** `EFER.SCE`, STAR (`0x00200018`), LSTAR = `sys`, SFMASK = IF. User code does `mov eax, 42; syscall`. `sys` stores AL at `0x7E14`, sets `eax = 0x77`, `sysretq`. User code stores AL at `0x7E15`. `kern_boot.py` requires `0x2A`, `0x77`, and the later faults still report CS `0x33`, so the return was to ring 3.
+
+**Acceptance:** `kern_boot.py` boots both programs.
+**Not this slice:** a syscall table, a kernel stack switch (the handler runs on the user stack and touches no stack), or argument validation.
+
 ---
 
 ## Open decisions
@@ -979,9 +989,9 @@ the milestone noted.
 
 ## Immediate next actions (pick up here)
 
-1. **M36 — `syscall`.** M35 protects one page. Next is one `syscall` entry
-   and `sysret` return from ring 3 (STAR/LSTAR/SFMASK), reporting a number
-   at `0x7E14`. Decide the slice before coding.
+1. **M37 — a second task.** M36 has one user routine. Next is a second
+   ring-3 routine and a timer-driven switch between them, with a kernel
+   stack from the TSS. Decide the slice before coding.
 2. **Carry-over:** Ryu/Grisu `$fmt_f64` for non-dyadic fractions; WASM lane
    ops (refused today). `tele.errors` stays authored; `zown doc` prints the
    field and does not infer codes from `ty`/`rq`/`??`.

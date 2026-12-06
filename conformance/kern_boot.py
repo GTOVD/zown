@@ -180,6 +180,8 @@ def check(name: str, src: str, text: str) -> None:
         raise BootFailure(f"{name}: CR2 is {cr2:#x}")
     if len(flag) < 0x12 or flag[0x10] != 0x33:
         raise BootFailure(f"{name}: fault CS is {flag[0x10:0x11]}, want 0x33 (ring 3)")
+    if len(flag) < 0x16 or flag[0x14] != 0x2A or flag[0x15] != 0x77:
+        raise BootFailure(f"{name}: syscall number/result are {flag[0x14:0x16]}, want 0x2a 0x77")
     if len(flag) < 0x13 or flag[0x12] != 0x05:
         raise BootFailure(f"{name}: kernel-page fault code is {flag[0x12:0x13]}, want 5")
     if flag[0x11] != 0x04:
