@@ -58,14 +58,50 @@ jobs:
         working-directory: zownc
         run: cargo rustc -p zown-rt --crate-type staticlib
 
-      - name: cargo test
+      - name: cargo test zown-lexer
+        if: always()
         working-directory: zownc
-        shell: bash
-        run: |
-          cargo test --no-fail-fast -- --skip llvm_exe 2>&1 | tee test.log
-          status=${PIPESTATUS[0]}
-          grep -E 'FAILED|panicked|error(\[|:)' test.log | head -8 | while IFS= read -r line; do echo "::error::$line"; done
-          exit $status
+        run: cargo test -p zown-lexer -- --skip llvm_exe
+      - name: cargo test zown-ast
+        if: always()
+        working-directory: zownc
+        run: cargo test -p zown-ast -- --skip llvm_exe
+      - name: cargo test zown-parser
+        if: always()
+        working-directory: zownc
+        run: cargo test -p zown-parser -- --skip llvm_exe
+      - name: cargo test zown-ir
+        if: always()
+        working-directory: zownc
+        run: cargo test -p zown-ir -- --skip llvm_exe
+      - name: cargo test zown-vm
+        if: always()
+        working-directory: zownc
+        run: cargo test -p zown-vm -- --skip llvm_exe
+      - name: cargo test zown-wasm
+        if: always()
+        working-directory: zownc
+        run: cargo test -p zown-wasm -- --skip llvm_exe
+      - name: cargo test zown-check
+        if: always()
+        working-directory: zownc
+        run: cargo test -p zown-check -- --skip llvm_exe
+      - name: cargo test zown-rt
+        if: always()
+        working-directory: zownc
+        run: cargo test -p zown-rt -- --skip llvm_exe
+      - name: cargo test zown-codegen
+        if: always()
+        working-directory: zownc
+        run: cargo test -p zown-codegen -- --skip llvm_exe
+      - name: cargo test zown-bare
+        if: always()
+        working-directory: zownc
+        run: cargo test -p zown-bare -- --skip llvm_exe
+      - name: cargo test zown-cli
+        if: always()
+        working-directory: zownc
+        run: cargo test -p zown-cli -- --skip llvm_exe
 
       # `cargo test` builds the test harness, not target/debug/zownc.
       - name: cargo build
