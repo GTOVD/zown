@@ -42,7 +42,7 @@ bug in the backend until the SPEC says otherwise.
 
 ## Environment
 
-- **Python ≥ 3.9**, no packages. (`pyproject.toml` says 3.10; 3.9 passes the full
+- **Python ≥ 3.9**, no packages. (`pyproject.toml` says 3.9 since R2; 3.9 passes the full
   suite because every module uses `from __future__ import annotations`.)
   - Windows dev machine (2026-09): the real interpreter is `C:\Python39\python.exe`
     (`python` on PATH is the Store stub). Run with `-X utf8` so `—` renders. Use

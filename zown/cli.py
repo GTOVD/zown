@@ -412,6 +412,8 @@ def _keep_verify(args) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="zown", description="Zown language toolchain (reference build)")
+    from . import __version__
+    p.add_argument("--version", action="version", version=f"zown {__version__}")
     p.add_argument("--zerr", action="store_true", help="emit errors as JSON .zerr packets")
     p.add_argument("--zerr-out", metavar="PATH", help="also write the .zerr packet to PATH")
     p.add_argument("--unchecked", action="store_true",

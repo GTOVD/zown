@@ -5,6 +5,29 @@ on:
   pull_request:
 
 jobs:
+  oracle:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.9", "3.12"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: oracle
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          python tests/test_zown.py
+          python tests/test_examples.py
+          python conformance/run.py
+          python conformance/v2.py
+          python conformance/check.py
+
   suite:
     runs-on: ubuntu-latest
     steps:
@@ -16,14 +39,6 @@ jobs:
       - name: qemu
         run: sudo apt-get update && sudo apt-get install -y qemu-system-x86
 
-      - name: oracle
-        run: |
-          python3 tests/test_zown.py
-          python3 tests/test_examples.py
-          python3 conformance/run.py
-          python3 conformance/v2.py
-          python3 conformance/check.py
-
       - name: cargo test
         working-directory: zownc
         run: cargo test
@@ -33,10 +48,17 @@ jobs:
         working-directory: zownc
         run: cargo build
 
-      - name: native parity and boot
+      - name: parity
         run: |
+          python3 conformance/ast_parity.py
+          python3 conformance/vm_parity.py
+          python3 conformance/ir_roundtrip.py
+          python3 conformance/check_parity.py
           python3 conformance/native_parity.py
           python3 conformance/stage_parity.py
           python3 conformance/parse_parity.py
+
+      - name: boot
+        run: |
           python3 conformance/bare_boot.py
           python3 conformance/kern_boot.py

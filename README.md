@@ -27,7 +27,7 @@ pushes it, and `@` runs it.
 
 ## Quickstart
 
-The interpreter needs only Python 3.10+. The `zownc` lines need a Rust
+The interpreter needs only Python 3.9+. The `zownc` lines need a Rust
 build (`cd zownc && cargo build`); `wasmtime run` needs wasmtime.
 
 ```bash

@@ -779,6 +779,23 @@ def test_capflow_shadowed_words_are_honored():
     assert len(_denied("5 :gr  `s [ `s rq ] gr")) == 1  # nothing can ever be granted
 
 
+def test_versions_agree_across_python_and_rust():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    import re as _re
+    import zown
+    py = open(os.path.join(root, "pyproject.toml"), encoding="utf-8").read()
+    rs = open(os.path.join(root, "zownc", "Cargo.toml"), encoding="utf-8").read()
+    v_py = _re.search(r'^version = "([^"]+)"', py, _re.M).group(1)
+    v_rs = _re.search(r'^version = "([^"]+)"', rs, _re.M).group(1)
+    assert zown.__version__ == v_py
+
+    def norm(v):  # PEP 440 "0.2.0.dev0" and semver "0.2.0-dev" are the same release
+        return v.replace(".dev0", "-dev")
+
+    assert norm(v_py) == v_rs, (v_py, v_rs)
+    assert os.path.exists(os.path.join(root, "LICENSE"))
+
+
 def test_check_corpus_has_no_false_positives():
     # Soundness guard: every program that runs successfully must check clean.
     import glob

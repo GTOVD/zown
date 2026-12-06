@@ -1,0 +1,10 @@
+* text=auto
+*.zn text eol=lf
+*.out text eol=lf
+*.code text eol=lf
+*.diag text eol=lf
+*.rs text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.toml text eol=lf

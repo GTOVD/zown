@@ -12,6 +12,6 @@ from .errors import ZownError
 from .parser import parse
 from .vm import VM, Block, run_source
 
-__version__ = "0.1.0"
+__version__ = "0.2.0.dev0"
 
 __all__ = ["ZownError", "parse", "VM", "Block", "run_source", "__version__"]
