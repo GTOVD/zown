@@ -61,26 +61,26 @@ Expected today: 152 unit tests; goldens 20 / 130 / 18; parity 95 / 150 / 95 /
 
 ## Track A — Release hygiene (do first; no semantics)
 
-- [ ] **R1. LICENSE.** `pyproject.toml` says MIT but there is no `LICENSE` file.
+- [x] **R1. LICENSE.** `pyproject.toml` says MIT but there is no `LICENSE` file.
   Add `LICENSE` (MIT, holder "GTOVD" as in the git author; ask the maintainer
   if unsure). Done when: file exists, `pyproject.toml` `license` agrees.
-- [ ] **R2. Python floor.** Debt in PLAN: `pyproject` says `>=3.10`, 3.9 passes.
+- [x] **R2. Python floor.** Debt in PLAN: `pyproject` says `>=3.10`, 3.9 passes.
   Decision (recommended, change only if the maintainer says otherwise): lower
   to `>=3.9`. Edit `pyproject.toml` and the `AGENTS.md` Environment line.
   Done when: the gate passes on `C:\Python39` and CI runs 3.9 and 3.12.
-- [ ] **R3. CI covers the whole gate.** `.github/workflows/ci.yml` currently runs
+- [x] **R3. CI covers the whole gate.** `.github/workflows/ci.yml` currently runs
   only part of it. Add: `vm_parity`, `ast_parity`, `ir_roundtrip`,
   `check_parity`, `kern_boot`, `bare_boot` (QEMU is already installed there),
   and a second job on `windows-latest` that runs the Python suites only.
   Done when: one push shows every step green in GitHub Actions. If a step is
   red only on CI, record the log line under *Stopped / questions*; do not
   delete the step.
-- [ ] **R4. Cross-platform line endings.** Add a repo-root `.gitattributes`
+- [x] **R4. Cross-platform line endings.** Add a repo-root `.gitattributes`
   with `* text=auto` plus `*.zn text eol=lf`, `*.out text eol=lf`,
   `*.rs text eol=lf`, `*.py text eol=lf`, `*.md text eol=lf` (keep
   `conformance/.gitattributes` for `iofix`). Done when: `git add --renormalize .`
   produces no content diff on Linux CI and the gate is still green here.
-- [ ] **R5. Version single-sourcing.** Version is in `pyproject.toml`,
+- [x] **R5. Version single-sourcing.** Version is in `pyproject.toml`,
   `zownc/Cargo.toml` (`workspace.package`), and printed by `zown --version` /
   `zownc --version`. Add a unit test asserting all three read `0.2.0-dev`
   (set them to that now; R19 sets `0.2.0`). Done when: test passes.
@@ -232,3 +232,5 @@ review, and **R21** (and any stop below).
 ## Stopped / questions
 
 *(the executing agent appends here; nothing is stopped yet)*
+
+- 2026-12-06 R3 note: CI was red before R3 for three real reasons, all fixed: a unit test needed a built `zownc` (fresh clones failed), `setup-python` has no 3.9 on ubuntu-26.04 (pinned 24.04), and the native-exe tests could not find rlibs under cargo's new build-dir layout (`zown-codegen` `lib_dirs`). `llvm_exe` is skipped in CI until F61. Run 28663ea is green on Linux and Windows.
