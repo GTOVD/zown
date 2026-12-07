@@ -813,6 +813,25 @@ def test_versions_agree_across_python_and_rust():
     assert os.path.exists(os.path.join(root, "LICENSE"))
 
 
+# Every builtin either returns a value or raises a .zerr. None returns null.
+# A new word fails this test until it is added here, which is the review.
+_REVIEWED_WORDS = set("""
+ab ac ad ae ag an at av b bf bg bh bm bp bt bv ce ch ck cl cm co cq cs ct cx
+dc df dp en es ev fl fr fw gd ge gh gl gp gr gs gt gv h3 hd hs hv hw i16 i32
+i64 i8 ix iz ky la lc lg ln lo lp lr ls ly mg ml mm mn mo mp mx n ni nt ob oe
+op pk pm pn po pp pq pr ps pt pw px qu rd rg rm rn rp rq rt rv rw rx s sb sc se
+sg sk sl so sp sq st sw tc td te ti tl tm tq tr ts tu tx ty u16 u32 u64 u8 ua
+up ux uz va vd ve vf vh vi vm vr vs vu wd wn wr ws xk
+""".split())
+
+
+def test_every_builtin_is_reviewed():
+    from zown.builtins import WORDS
+    missing = set(WORDS) - _REVIEWED_WORDS
+    extra = _REVIEWED_WORDS - set(WORDS)
+    assert missing == set() and extra == set(), (sorted(missing), sorted(extra))
+
+
 def test_check_corpus_has_no_false_positives():
     # Soundness guard: every program that runs successfully must check clean.
     import glob

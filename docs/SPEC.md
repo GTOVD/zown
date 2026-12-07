@@ -211,7 +211,9 @@ condition evaluates truthy:
 
 Builtins are auto-executing words. Each replaces a verbose legacy method. The
 canonical list lives in [`zown/builtins.py`](../zown/builtins.py) (`WORDS`), which
-also feeds the manifest generator.
+also feeds the manifest generator. A builtin returns a value or raises a `.zerr`.
+It does not return null. `tests/test_zown.py` names every word, so a new one
+is reviewed before it ships.
 
 | Word  | Alias     | Effect                                       |
 |-------|-----------|----------------------------------------------|

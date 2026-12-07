@@ -150,7 +150,7 @@ what you cannot show*. So, by default:
   borrow with checker rules (no alias while live), SPEC §20 text first.
   This is the largest soundness risk in the plan: stop and write the rules
   under *Stopped / questions* for maintainer review before coding the checker.
-- [ ] **F31.** Compile-time null elimination audit: list every builtin that
+- [x] **F31.** Compile-time null elimination audit: list every builtin that
   can fail; each must return a `Res` or trap; add a test enumerating
   `WORDS` against a table so a new fallible word cannot be added silently.
 
