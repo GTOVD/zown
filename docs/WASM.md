@@ -150,7 +150,13 @@ bytes themselves.
 M22 emits these. `??` reads a side table of block instructions (patterns are
 not executed). `ty` runs on a saved stack and catches faults as `err(CODE)`.
 `'name` clears a per-binding flag; an unbound name falls through to the builtin.
-Vector arithmetic is scalar calls, not WASM SIMD opcodes. Lane operators
-(`|`, `^`, `~name`), buffers, files, crypto, the graph, and the mesh still
-compile to `UNSUPPORTED` and `wasm_parity` records that skip. They are not
-given a guessed value.
+Vector arithmetic is scalar calls, not WASM SIMD opcodes. These operators
+compile to `UNSUPPORTED`: `|`, `^`, `~name`, `»`, `«`, `→`. So does every word
+in this list (`zownc wasm` prints the same list): `bf` `bg` `bp` `wd` `h3`
+`ni` `ua` `co` `tx` `bt` `bh` `pk` `ky` `an` `gp` `rw` `cm` `ly` `gv` `ge`
+`gs` `gl` `gh` `sb` `so` `sl` `la` `lp` `lr` `ch` `vr` `td` `sp` `se` `nt`
+`wn` `ob` `df` `rm` `lg` `gd` `fr` `fw` `mm` `mo` `ml` `ac` `ag` `en` `tm`
+`mg` `tc` `tu` `tq` `ae` `ad` `es` `ev` `xk` `op` `oe` `av` `ve` `iz` `uz`
+`dc` `cx` `ls` `mp` `sc` `qu` `rg` `te` `ti` `bm` `pq` `bv` `ps` `po` `gt`
+`pt` `hs` `sk` `px` `cs` `sw` `hw` `lc` `rn` `pm` `pn` `ws` `sg`.
+`wasm_parity` records each skip. They are not given a guessed value.

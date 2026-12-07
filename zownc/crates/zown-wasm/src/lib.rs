@@ -222,7 +222,10 @@ fn op_id(op: &str) -> i32 {
 }
 
 fn set_op(body: &mut String, op: &str) {
-    body.push_str(&format!("    (global.set $opcur (i32.const {}))\n", op_id(op)));
+    body.push_str(&format!(
+        "    (global.set $opcur (i32.const {}))\n",
+        op_id(op)
+    ));
 }
 
 fn fault_lit(body: &mut String, code: i32, lit: usize) {
@@ -232,26 +235,26 @@ fn fault_lit(body: &mut String, code: i32, lit: usize) {
 }
 
 /// Host words this backend does not lower. Compiling them is an explicit skip,
-/// not a wrong answer.
+/// not a wrong answer. `zownc wasm` prints this list; `docs/WASM.md` names it.
+pub const REFUSED: &[&str] = &[
+    "bf", "bg", "bp", "wd", "h3", "ni", "ua", "co", "tx", "bt", "bh", "pk", "ky", "an", "gp", "rw",
+    "cm", "ly", "gv", "ge", "gs", "gl", "gh", "sb", "so", "sl", "la", "lp", "lr", "ch", "vr", "td",
+    "sp", "se", "nt", "wn", "ob", "df", "rm", "lg", "gd", "fr", "fw", "mm", "mo", "ml", "ac", "ag",
+    "en", "tm", "mg", "tc", "tu", "tq", "ae", "ad", "es", "ev", "xk", "op", "oe", "av", "ve", "iz",
+    "uz", "dc", "cx", "ls", "mp", "sc", "qu", "rg", "te", "ti", "bm", "pq", "bv", "ps", "po", "gt",
+    "pt", "hs", "sk", "px", "cs", "sw", "hw", "lc", "rn", "pm", "pn", "ws", "sg",
+];
+
 fn refused(name: &str) -> bool {
-    matches!(
-        name,
-        "bf" | "bg" | "bp"
-            | "wd"
-            | "h3" | "ni" | "ua"
-            | "co" | "tx" | "bt" | "bh" | "pk" | "ky" | "an" | "gp" | "rw" | "cm" | "ly"
-            | "gv" | "ge" | "gs" | "gl" | "gh" | "sb" | "so"
-            | "sl" | "la" | "lp" | "lr"
-            | "ch" | "vr" | "td" | "sp" | "se" | "nt" | "wn" | "ob" | "df" | "rm" | "lg"
-            | "gd" | "fr" | "fw" | "mm" | "mo" | "ml" | "ac" | "ag" | "en" | "tm"
-            | "mg" | "tc" | "tu" | "tq"
-            | "ae" | "ad" | "es" | "ev" | "xk"
-            | "op" | "oe" | "av" | "ve"
-            | "iz" | "uz" | "dc" | "cx"
-            | "ls" | "mp" | "sc" | "qu" | "rg" | "te" | "ti" | "bm" | "pq" | "bv"
-            | "ps" | "po" | "gt" | "pt" | "hs" | "sk" | "px"
-            | "cs" | "sw"
-            | "hw" | "lc" | "rn" | "pm" | "pn" | "ws" | "sg"
+    REFUSED.contains(&name)
+}
+
+/// What `zownc wasm` prints. `docs/WASM.md` must name every word here.
+pub fn refused_help() -> String {
+    format!(
+        "WASM does not lower these words (each is UNSUPPORTED):\n{}\n\
+         Operators that are UNSUPPORTED: | ^ ~name » « →\n",
+        REFUSED.join(" ")
     )
 }
 
@@ -344,7 +347,11 @@ fn emit_instr(
             ));
         }
         Instr::ConstCap(name) => {
-            push_val(body, "(i64.const 5)", &format!("(i64.const {})", lits[name]));
+            push_val(
+                body,
+                "(i64.const 5)",
+                &format!("(i64.const {})", lits[name]),
+            );
         }
         Instr::Move(name) => {
             let lit = lits[name];
@@ -1342,6 +1349,20 @@ mod tests {
         IrProgram {
             blocks: vec![IrBlock(instrs)],
             main: 0,
+        }
+    }
+
+    #[test]
+    fn the_doc_names_every_refused_word() {
+        let doc = include_str!("../../../../docs/WASM.md");
+        for word in REFUSED {
+            assert!(
+                doc.contains(&format!("`{word}`")),
+                "{word} is refused but docs/WASM.md does not name it"
+            );
+        }
+        for op in ["`|`", "`^`", "`~name`", "`»`", "`«`", "`→`"] {
+            assert!(doc.contains(op), "{op} missing from docs/WASM.md");
         }
     }
 

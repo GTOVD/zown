@@ -103,7 +103,7 @@ Expected today: 152 unit tests; goldens 20 / 130 / 18; parity 95 / 150 / 95 /
   values that already print correctly; add goldens for `0.1`, `0.3`, `1e21`,
   `5e-324`. If the work grows past about 300 lines, stop and ask whether to
   instead mark non-dyadic floats `UNSUPPORTED` in WASM (document it).
-- [ ] **R9. WASM refusals are documented.** Confirm `docs/WASM.md` lists every
+- [x] **R9. WASM refusals are documented.** Confirm `docs/WASM.md` lists every
   word still answering `UNSUPPORTED`, and `zownc wasm` prints that list with
   `--help`. Done when: doc and help agree (test by grepping the help in a unit
   test).

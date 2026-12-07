@@ -41,6 +41,7 @@ COMMANDS:
     llvm <file.zn> -o exe  Compile via LLVM IR with clang -O2
                       -o <path.exe> writes a standalone executable instead
     version           Print version
+    wasm              List the words and operators WASM refuses (UNSUPPORTED)
     help              Show this help
 
 NOTE:
@@ -92,7 +93,7 @@ fn main() -> ExitCode {
     // shorthand: `zownc file.zn` == `zownc run file.zn`
     let known = [
         "run", "check", "lex", "ast", "ir", "irast", "wat", "build", "native", "bare", "kern",
-        "llvm", "version", "help",
+        "llvm", "version", "wasm", "help",
     ];
     if let Some(first) = args.first() {
         if !first.starts_with('-') && !known.contains(&first.as_str()) {
@@ -108,6 +109,10 @@ fn main() -> ExitCode {
         }
         "version" | "-V" | "--version" => {
             println!("zownc {}", env!("CARGO_PKG_VERSION"));
+            ExitCode::SUCCESS
+        }
+        "wasm" => {
+            println!("{}", zown_wasm::refused_help());
             ExitCode::SUCCESS
         }
         "run" => match args.get(1) {
