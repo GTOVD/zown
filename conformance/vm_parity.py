@@ -32,6 +32,7 @@ GREEN, RED, RST = "\033[32m", "\033[31m", "\033[0m"
 def _env() -> dict[str, str]:
     env = os.environ.copy()
     env["ZOWN_TICK"] = "1"
+    env["ZOWN_RNG_SEED"] = "1"
     env["ZOWN_WALL"] = "0"
     return env
 

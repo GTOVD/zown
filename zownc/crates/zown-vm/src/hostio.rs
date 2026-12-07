@@ -629,6 +629,105 @@ impl Vm {
         self.push(Value::Int(wall));
         Ok(())
     }
+
+    pub(super) fn b_rx(&mut self) -> Result<(), RunError> {
+        if !self.caps.contains("x") {
+            return Err(self.deny(
+                "rx",
+                "x",
+                "`rx` needs `x".into(),
+                "grant it: `x [ ... ] gr",
+            ));
+        }
+        let n = match self.pop("rx")? {
+            Value::Int(n) if n >= 0 => n,
+            Value::Int(_) => {
+                return Err(self.err(
+                    TYPE_MISMATCH,
+                    "`rx` length must be >= 0".into(),
+                    Some("rx".into()),
+                    "",
+                ))
+            }
+            other => {
+                let tn = other.type_name();
+                return Err(self.err(
+                    TYPE_MISMATCH,
+                    format!("`rx` expected an int, got {tn}"),
+                    Some("rx".into()),
+                    "",
+                ))
+            }
+        };
+        if n > BUF_MAX {
+            return Err(self.err(
+                BOUNDS,
+                format!("`rx` length {n} is above the limit {BUF_MAX}"),
+                Some("rx".into()),
+                "",
+            ));
+        }
+        let data = rng_bytes(n as usize).map_err(|msg| {
+            self.err(TYPE_MISMATCH, msg, Some("rx".into()), "")
+        })?;
+        self.push(Value::Buf {
+            alloc: Rc::new(RefCell::new(BufAlloc {
+                data: Some(data),
+                n: n as usize,
+            })),
+            exclusive: true,
+        });
+        Ok(())
+    }
+}
+
+fn rng_bytes(n: usize) -> Result<Vec<u8>, String> {
+    let Some(seed) = std::env::var("ZOWN_RNG_SEED").ok().filter(|s| !s.is_empty()) else {
+        return urandom(n);
+    };
+    let mut x: u64 = seed
+        .parse::<i128>()
+        .map_err(|_| "`rx` ZOWN_RNG_SEED is not a decimal integer".to_string())?
+        as u64;
+    if x == 0 {
+        x = 0x9E3779B97F4A7C15;
+    }
+    let mut out = Vec::with_capacity(n);
+    while out.len() < n {
+        x ^= x >> 12;
+        x ^= x << 25;
+        x ^= x >> 27;
+        x = x.wrapping_mul(0x2545F4914F6CDD1D);
+        out.extend_from_slice(&x.to_le_bytes());
+    }
+    out.truncate(n);
+    Ok(out)
+}
+
+fn urandom(n: usize) -> Result<Vec<u8>, String> {
+    let mut buf = vec![0u8; n];
+    #[cfg(unix)]
+    {
+        use std::io::Read;
+        let mut f = std::fs::File::open("/dev/urandom")
+            .map_err(|_| "`rx` the OS random source is unavailable".to_string())?;
+        f.read_exact(&mut buf)
+            .map_err(|_| "`rx` the OS random source is unavailable".to_string())?;
+    }
+    #[cfg(windows)]
+    {
+        let rc = unsafe { BCryptGenRandom(std::ptr::null_mut(), buf.as_mut_ptr(), n as u32, 2) };
+        if rc != 0 {
+            return Err("`rx` the OS random source is unavailable".into());
+        }
+    }
+    Ok(buf)
+}
+
+#[cfg(windows)]
+#[link(name = "bcrypt")]
+unsafe extern "system" {
+    fn BCryptGenRandom(h: *mut u8, buf: *mut u8, n: u32, flags: u32) -> i32;
 }
 
 fn monotonic_ns() -> u128 {

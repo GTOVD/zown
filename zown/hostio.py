@@ -362,6 +362,50 @@ def _clock(vm, pos: Pos, name: str, real: int) -> int:
     return pin
 
 
+def _rng_bytes(n: int) -> bytes:
+    """`ZOWN_RNG_SEED` selects a fixed xorshift64* stream. Otherwise the OS CSPRNG."""
+    seed = os.environ.get("ZOWN_RNG_SEED")
+    if seed is None or seed == "":
+        return os.urandom(n)
+    mask = (1 << 64) - 1
+    x = int(seed, 10) & mask
+    if x == 0:
+        x = 0x9E3779B97F4A7C15
+    out = bytearray()
+    while len(out) < n:
+        x ^= (x >> 12) & mask
+        x ^= (x << 25) & mask
+        x ^= (x >> 27) & mask
+        x = (x * 0x2545F4914F6CDD1D) & mask
+        out += x.to_bytes(8, "little")
+    return bytes(out[:n])
+
+
+def b_rx(vm, pos: Pos) -> None:
+    # n rx -> an exclusive buf of n bytes. Needs `x.
+    from .buf import BUF_MAX, Alloc, Buf
+    if "x" not in vm.caps:
+        _deny(vm, "rx", "x", pos, "`rx` needs `x", "grant it: `x [ ... ] gr")
+    n = vm.pop("rx", pos)
+    if isinstance(n, bool) or not isinstance(n, int):
+        from .vm import type_name
+        raise vm.err(TYPE_MISMATCH, f"`rx` expected an int, got {type_name(n)}",
+                     op="rx", pos=pos)
+    if n < 0:
+        raise vm.err(TYPE_MISMATCH, "`rx` length must be >= 0", op="rx", pos=pos)
+    if n > BUF_MAX:
+        raise vm.err(BOUNDS, f"`rx` length {n} is above the limit {BUF_MAX}",
+                     op="rx", pos=pos)
+    try:
+        data = _rng_bytes(n)
+    except ValueError:
+        raise vm.err(TYPE_MISMATCH, "`rx` ZOWN_RNG_SEED is not a decimal integer",
+                     op="rx", pos=pos)
+    alloc = Alloc(n)
+    alloc.data[:] = data
+    vm.push(Buf(alloc, True))
+
+
 def b_tm(vm, pos: Pos) -> None:
     # tm -> monotonic tick, then wall unix seconds. Both pins are host env.
     if "c" not in vm.caps:

@@ -158,5 +158,5 @@ in this list (`zownc wasm` prints the same list): `bf` `bg` `bp` `wd` `h3`
 `wn` `ob` `df` `rm` `lg` `gd` `fr` `fw` `mm` `mo` `ml` `ac` `ag` `en` `tm`
 `mg` `tc` `tu` `tq` `ae` `ad` `es` `ev` `xk` `op` `oe` `av` `ve` `iz` `uz`
 `dc` `cx` `ls` `mp` `sc` `qu` `rg` `te` `ti` `bm` `pq` `bv` `ps` `po` `gt`
-`pt` `hs` `sk` `px` `cs` `sw` `cq` `hw` `lc` `rn` `pm` `pn` `ws` `sg`.
+`pt` `hs` `sk` `px` `cs` `sw` `cq` `rx` `hw` `lc` `rn` `pm` `pn` `ws` `sg`.
 `wasm_parity` records each skip. They are not given a guessed value.

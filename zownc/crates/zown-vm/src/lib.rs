@@ -1271,6 +1271,7 @@ impl Vm {
             "ag" => self.b_ag(),
             "en" => self.b_en(),
             "tm" => self.b_tm(),
+            "rx" => self.b_rx(),
             "ae" => self.b_ae(),
             "ad" => self.b_ad(),
             "es" => self.b_es(),
@@ -2290,6 +2291,7 @@ pub fn is_builtin(name: &str) -> bool {
             | "ag"
             | "en"
             | "tm"
+            | "rx"
             | "ae"
             | "ad"
             | "es"

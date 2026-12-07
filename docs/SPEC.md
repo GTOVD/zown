@@ -1119,6 +1119,7 @@ The program does not start with a view of the disk, the environment, or the cloc
 | `ag` | `idx ag` | that argument. An index outside `0 .. ac` is `BOUNDS` |
 | `en` | `name en` | the value of that variable. Needs `` `v ``. An unset name is `BOUNDS` |
 | `tm` | `tm` | push the monotonic tick, then wall unix seconds. Needs `` `c `` |
+| `rx` | `n rx` | push an exclusive buf of `n` random bytes. Needs `` `x ``. `ZOWN_RNG_SEED` pins a xorshift64* stream; otherwise the OS CSPRNG. A negative length is `TYPE_MISMATCH`. Above 1048576 is `BOUNDS` |
 | `ae` | `key nonce plain aad ae` | ChaCha20-Poly1305 seal: ciphertext with the 16-byte tag appended |
 | `ad` | `key nonce boxed aad ad` | open that seal. A bad tag is `INTEGRITY_FAIL` |
 | `es` | `seed message es` | Ed25519 signature, 64 bytes |

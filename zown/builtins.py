@@ -28,7 +28,7 @@ from .store import (
 )
 from .crypt import b_ad, b_ae, b_es, b_ev, b_xk
 from .media import b_av, b_oe, b_op, b_ve
-from .hostio import b_ac, b_ag, b_en, b_fr, b_fw, b_gd, b_ml, b_mm, b_mo, b_tm
+from .hostio import b_ac, b_ag, b_en, b_fr, b_fw, b_gd, b_ml, b_mm, b_mo, b_rx, b_tm
 from .tele import b_ch, b_df, b_lg, b_nt, b_ob, b_rm, b_se, b_sp, b_td, b_vr, b_wn
 from .ui import b_an, b_bh, b_bt, b_cm, b_co, b_gp, b_ky, b_ly, b_pk, b_rw, b_tx
 from .coll import (
@@ -908,6 +908,7 @@ WORDS: dict[str, tuple[Callable[[Any, Pos], None], str, str]] = {
     "ag": (b_ag, "arg", "idx ag -> that program argument (BOUNDS outside 0..count)"),
     "en": (b_en, "env", "name en -> that variable; unset is BOUNDS; needs `v"),
     "tm": (b_tm, "time", "tm -> monotonic tick, then wall seconds; needs `c; ZOWN_TICK and ZOWN_WALL pin them"),
+    "rx": (b_rx, "rng", "n rx -> n random bytes as a buf; needs `x. ZOWN_RNG_SEED pins them"),
     "ae": (b_ae, "aead_seal", "key nonce plain aad ae -> buf of ciphertext || 16-byte ChaCha20-Poly1305 tag"),
     "ad": (b_ad, "aead_open", "key nonce boxed aad ad -> plaintext buf; a bad tag is INTEGRITY_FAIL"),
     "es": (b_es, "ed_sign", "seed message es -> 64-byte Ed25519 signature"),

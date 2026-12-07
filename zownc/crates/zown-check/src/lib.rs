@@ -40,6 +40,7 @@ fn host_cap(name: &str) -> Option<&'static str> {
         "fr" | "fw" | "mm" | "mo" | "ml" => Some("d"),
         "en" => Some("v"),
         "tm" => Some("c"),
+        "rx" => Some("x"),
         _ => None,
     }
 }
@@ -49,6 +50,7 @@ fn host_hint(op: &str) -> &'static str {
         "fr" | "fw" | "mm" | "mo" | "ml" => "grant a path: $path$ [ ... ] gd",
         "en" => "grant it: `v [ ... ] gr",
         "tm" => "grant it: `c [ ... ] gr",
+        "rx" => "grant it: `x [ ... ] gr",
         "~o" | "~s" | "~c" => "grant it: `t [ ... ] gr",
         "~l" | "~r" => "grant it: `r [ ... ] gr",
         "~w" => "grant it: `r [ ... ] gr and `t [ ... ] gr",

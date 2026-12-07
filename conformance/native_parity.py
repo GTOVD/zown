@@ -46,6 +46,7 @@ def _skipped(stderr: str) -> str | None:
 def _env() -> dict[str, str]:
     env = os.environ.copy()
     env["ZOWN_TICK"] = "1"
+    env["ZOWN_RNG_SEED"] = "1"
     env["ZOWN_WALL"] = "0"
     return env
 

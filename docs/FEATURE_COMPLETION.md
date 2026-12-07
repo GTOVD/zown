@@ -140,7 +140,7 @@ what you cannot show*. So, by default:
 - [x] **F27.** Constant-time ops: `cq` (not `ct`, which is concat) on bufs/strings compares in fixed time
   (oracle: iterate full length, no early exit; document that timing is
   asserted by structure, and add a Rust test that counts compared bytes).
-- [ ] **F28.** Secure RNG: capability `` `x `` and `rn`-like word (pick a
+- [x] **F28.** Secure RNG: capability `` `x `` and `rx` (pick a
   free token) reading the OS CSPRNG; seedable only in tests via
   `ZOWN_RNG_SEED` so goldens stay deterministic.
 - [ ] **F29.** Capability rate limiting: `gr` can carry a budget
