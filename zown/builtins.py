@@ -500,14 +500,22 @@ def b_pp(vm, pos: Pos) -> None:
 # brings one into scope. `rq` asserts a capability is held (else CAP_DENIED); `hv`
 # is the non-fatal test. Privileged stdlib ops (net, disk, ...) will gate on `rq`.
 def b_grant(vm, pos: Pos) -> None:
-    # `cap [body] gr  -> run body with `cap granted, then restore prior authority.
+    # `cap [body] gr` grants `cap`. `cap N [body] gr` also allows N uses.
     blk = vm.pop_block("gr", pos)
+    budget = None
+    if vm.stack and isinstance(vm.stack[-1], int) and not isinstance(vm.stack[-1], bool):
+        budget = vm.pop("gr", pos)
+        if budget < 0:
+            raise vm.err(TYPE_MISMATCH, "`gr` budget must be >= 0", op="gr", pos=pos,
+                         hint="a budget is a use count for this grant")
     cap = vm.pop_cap("gr", pos)
     had = cap.name in vm.caps
     vm.caps.add(cap.name)
+    vm.budget.setdefault(cap.name, []).append(budget)
     try:
         vm.invoke(blk, "gr", pos)
     finally:
+        vm.budget[cap.name].pop()
         if not had:
             vm.caps.discard(cap.name)
 
@@ -523,6 +531,7 @@ def b_require(vm, pos: Pos) -> None:
             op="rq", pos=pos, kind="sec", cap=cap.name,
             hint=f"grant it: ``{cap.name} [ ... ] gr`, or run inside a holder",
         )
+    vm.charge(cap.name, "rq", pos)
 
 
 def b_have(vm, pos: Pos) -> None:

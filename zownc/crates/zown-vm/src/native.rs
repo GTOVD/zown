@@ -5,7 +5,7 @@
 
 use zown_ast::{Node, NodeKind, Pos};
 
-use super::error::{RunError, BOUNDS, NOT_CALLABLE, NO_MATCH, STACK_OVERFLOW};
+use super::error::{RunError, BOUNDS, NOT_CALLABLE, NO_MATCH, STACK_OVERFLOW, TYPE_MISMATCH};
 use super::value::{Res, VecVal};
 use super::{Value, Vm, MAX_OVERFLOW_CATCHES};
 
@@ -121,6 +121,38 @@ impl Vm {
     }
 
     /// Record `name` as held. Returns whether this grant newly added it.
+    /// `cap [body] gr`, or `cap N [body] gr` when an int sits under the block.
+    pub fn begin_grant(&mut self) -> Result<(String, bool), RunError> {
+        let budget = match self.stack.last() {
+            Some(Value::Int(_)) => match self.pop("gr")? {
+                Value::Int(n) if n >= 0 => Some(n),
+                Value::Int(_) => {
+                    return Err(self.err(
+                        TYPE_MISMATCH,
+                        "`gr` budget must be >= 0".into(),
+                        Some("gr".into()),
+                        "a budget is a use count for this grant",
+                    ))
+                }
+                _ => unreachable!(),
+            },
+            _ => None,
+        };
+        let name = self.pop_cap_name("gr")?;
+        let fresh = self.hold_cap(name.clone());
+        self.budget.entry(name.clone()).or_default().push(budget);
+        Ok((name, fresh))
+    }
+
+    pub fn end_grant(&mut self, name: &str, fresh: bool) {
+        if let Some(layers) = self.budget.get_mut(name) {
+            layers.pop();
+        }
+        if fresh {
+            self.drop_cap(name);
+        }
+    }
+
     pub fn hold_cap(&mut self, name: String) -> bool {
         self.caps.insert(name)
     }

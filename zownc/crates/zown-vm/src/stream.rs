@@ -33,9 +33,9 @@ impl Vm {
         err
     }
 
-    fn need_cap(&self, op: &str, cap: &str) -> Result<(), RunError> {
+    fn need_cap(&mut self, op: &str, cap: &str) -> Result<(), RunError> {
         if self.caps.contains(cap) {
-            Ok(())
+            self.charge(cap, op)
         } else {
             Err(self.deny_cap(op, cap))
         }

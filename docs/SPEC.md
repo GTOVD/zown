@@ -517,7 +517,7 @@ move authority through the stack. A program starts with **zero** grants.
 
 | Word | Form | Effect |
 |------|------|--------|
-| `gr` | `` `cap [body] gr `` | run `body` with `` `cap `` granted, then restore prior authority |
+| `gr` | `` `cap [body] gr `` | run `body` with `` `cap `` granted, then restore prior authority. `` `cap N [body] gr `` allows `N` uses (`rq` and each host word that needs the cap; `hv` does not count). A further use is `CAP_DENIED` (kind `sec`). `N < 0` is `TYPE_MISMATCH`. The count is for that grant, not per tick |
 | `rq` | `` `cap rq `` | assert `` `cap `` is granted; raise `CAP_DENIED` (kind `sec`) if not |
 | `hv` | `` `cap hv `` | push `1` if `` `cap `` is granted, else `0` (non-fatal probe) |
 

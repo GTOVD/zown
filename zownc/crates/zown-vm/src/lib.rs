@@ -118,6 +118,8 @@ pub struct Vm {
     pub env: HashMap<String, Value>,
     /// Capabilities granted right now. Empty until a `gr` block adds one.
     caps: HashSet<String>,
+    /// Finite use counts from `cap N [body] gr`. `None` is an unlimited layer.
+    budget: HashMap<String, Vec<Option<i64>>>,
     /// Path roots from `gd`. File words require `d` and one of these.
     roots: Vec<String>,
     /// Program arguments. Empty unless the host passed some. Not process argv.
@@ -208,6 +210,7 @@ impl Vm {
             stack: Vec::new(),
             env: HashMap::new(),
             caps: HashSet::new(),
+            budget: HashMap::new(),
             roots: Vec::new(),
             args: Vec::new(),
             depth: 0,
@@ -1812,20 +1815,37 @@ impl Vm {
 
     fn b_grant(&mut self) -> Result<(), RunError> {
         let blk = self.pop_block("gr")?;
-        let name = self.pop_cap("gr")?;
-        let had = self.caps.contains(&name);
-        self.caps.insert(name.clone());
+        let (name, fresh) = self.begin_grant()?;
         let res = self.invoke(blk, "gr");
-        if !had {
-            self.caps.remove(&name);
-        }
+        self.end_grant(&name, fresh);
         res
+    }
+
+    pub fn charge(&mut self, cap: &str, op: &str) -> Result<(), RunError> {
+        let layers = self.budget.entry(cap.to_string()).or_default();
+        if layers.iter().any(|n| *n == Some(0)) {
+            let mut e = self.err(
+                CAP_DENIED,
+                format!("`{op}` grant budget for `{cap}` is spent"),
+                Some(op.to_string()),
+                "the next grant starts a new budget",
+            );
+            e.kind = "sec";
+            e.cap = Some(cap.to_string());
+            return Err(e);
+        }
+        for n in layers.iter_mut() {
+            if let Some(left) = n {
+                *left -= 1;
+            }
+        }
+        Ok(())
     }
 
     fn b_require(&mut self) -> Result<(), RunError> {
         let name = self.pop_cap("rq")?;
         if self.caps.contains(&name) {
-            return Ok(());
+            return self.charge(&name, "rq");
         }
         let mut e = self.err(
             CAP_DENIED,

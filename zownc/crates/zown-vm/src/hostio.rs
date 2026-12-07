@@ -210,7 +210,7 @@ impl Vm {
         }
     }
 
-    fn under_disk(&self, op: &str, path: &str) -> Result<String, RunError> {
+    fn under_disk(&mut self, op: &str, path: &str) -> Result<String, RunError> {
         if !self.caps.contains("d") || self.roots.is_empty() {
             return Err(self.deny(
                 op,
@@ -219,6 +219,7 @@ impl Vm {
                 "grant a directory: $path$ [ ... ] gd",
             ));
         }
+        self.charge("d", op)?;
         let candidate = resolve(path).map_err(|f| self.path_fail(op, f))?;
         if self.roots.iter().any(|root| allowed(root, &candidate)) {
             return Ok(candidate);
@@ -277,7 +278,7 @@ impl Vm {
         res
     }
 
-    fn map_bytes(&self, op: &str, path: &str) -> Result<Vec<u8>, RunError> {
+    fn map_bytes(&mut self, op: &str, path: &str) -> Result<Vec<u8>, RunError> {
         let src = self.under_disk(op, path)?;
         let meta = match fs::metadata(&src) {
             Ok(m) => m,
@@ -566,6 +567,7 @@ impl Vm {
                 "grant it: `v [ ... ] gr",
             ));
         }
+        self.charge("v", "en")?;
         let name = self.pop_host_str("en")?;
         if name.is_empty() || name.contains('\0') {
             return Err(self.err(
@@ -617,6 +619,7 @@ impl Vm {
                 "grant it: `c [ ... ] gr",
             ));
         }
+        self.charge("c", "tm")?;
         // Unpinned values differ from Python's monotonic clock. Goldens set
         // ZOWN_TICK and ZOWN_WALL, and those are the numbers both VMs print.
         let tick = self.clock_number("ZOWN_TICK", monotonic_ns())?;
@@ -639,6 +642,7 @@ impl Vm {
                 "grant it: `x [ ... ] gr",
             ));
         }
+        self.charge("x", "rx")?;
         let n = match self.pop("rx")? {
             Value::Int(n) if n >= 0 => n,
             Value::Int(_) => {

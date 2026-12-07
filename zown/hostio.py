@@ -108,6 +108,7 @@ def _under_disk(vm, op: str, path: str, pos: Pos) -> str:
         _deny(vm, op, "d", pos,
               f"`{op}` needs `d and a granted path",
               "grant a directory: $path$ [ ... ] gd")
+    vm.charge("d", op, pos)
     candidate = _must_resolve(vm, op, path, pos)
     for root in vm.roots:
         if allowed(root, candidate):
@@ -327,6 +328,7 @@ def b_en(vm, pos: Pos) -> None:
         _deny(vm, "en", "v", pos,
               "`en` needs `v",
               "grant it: `v [ ... ] gr")
+    vm.charge("v", "en", pos)
     name = _pop_str(vm, "en", pos)
     if name == "" or "\0" in name:
         raise vm.err(TYPE_MISMATCH, "`en` expected a variable name",
@@ -386,6 +388,7 @@ def b_rx(vm, pos: Pos) -> None:
     from .buf import BUF_MAX, Alloc, Buf
     if "x" not in vm.caps:
         _deny(vm, "rx", "x", pos, "`rx` needs `x", "grant it: `x [ ... ] gr")
+    vm.charge("x", "rx", pos)
     n = vm.pop("rx", pos)
     if isinstance(n, bool) or not isinstance(n, int):
         from .vm import type_name
@@ -412,6 +415,7 @@ def b_tm(vm, pos: Pos) -> None:
         _deny(vm, "tm", "c", pos,
               "`tm` needs `c",
               "grant it: `c [ ... ] gr")
+    vm.charge("c", "tm", pos)
     tick = _clock(vm, pos, "ZOWN_TICK", time.monotonic_ns())
     wall = _clock(vm, pos, "ZOWN_WALL", int(time.time()))
     vm.push(tick)

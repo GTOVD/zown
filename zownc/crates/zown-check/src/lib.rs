@@ -423,13 +423,20 @@ impl Checker {
                 inner = None;
             }
         } else if self.is_word(nxt, "gr") {
+            let cap_node = match prev {
+                Some(Node {
+                    kind: NodeKind::Int(_),
+                    ..
+                }) => prev2,
+                other => other,
+            };
             if let (
                 Some(Node {
                     kind: NodeKind::Cap(cap),
                     ..
                 }),
                 Some(known),
-            ) = (prev, known)
+            ) = (cap_node, known)
             {
                 let mut set = known.clone();
                 set.insert(cap.clone());

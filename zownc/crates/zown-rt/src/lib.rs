@@ -789,15 +789,12 @@ unsafe fn grant(rt: *mut Rt) -> i32 {
         Ok(id) => id,
         Err(e) => return fail(&mut *rt, e),
     };
-    let name = match (*rt).vm.pop_cap_name("gr") {
-        Ok(name) => name,
+    let (name, fresh) = match (*rt).vm.begin_grant() {
+        Ok(pair) => pair,
         Err(e) => return fail(&mut *rt, e),
     };
-    let fresh = (*rt).vm.hold_cap(name.clone());
     let code = call_block(rt, id, "gr");
-    if fresh {
-        (*rt).vm.drop_cap(&name);
-    }
+    (*rt).vm.end_grant(&name, fresh);
     code
 }
 

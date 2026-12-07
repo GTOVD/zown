@@ -143,7 +143,7 @@ what you cannot show*. So, by default:
 - [x] **F28.** Secure RNG: capability `` `x `` and `rx` (pick a
   free token) reading the OS CSPRNG; seedable only in tests via
   `ZOWN_RNG_SEED` so goldens stay deterministic.
-- [ ] **F29.** Capability rate limiting: `gr` can carry a budget
+- [x] **F29.** Capability rate limiting: `gr` can carry a budget
   (`N` uses per tick/total); exceeding it is `CAP_DENIED` with `kind sec`
   and a retry hint. Goldens.
 - [ ] **F30.** Mutable reference `"x` (reserved sigil, decision D4): exclusive

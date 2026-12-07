@@ -57,6 +57,7 @@ def _deny(vm, op: str, cap: str, pos) -> None:
 def _need(vm, op: str, cap: str, pos) -> None:
     if cap not in vm.caps:
         _deny(vm, op, cap, pos)
+    vm.charge(cap, op, pos)
 
 
 def _port(vm, op: str, pos, v) -> int:

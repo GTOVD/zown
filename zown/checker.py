@@ -309,9 +309,10 @@ class Checker:
         elif (nxt is not None and nxt[0] == "blk"
               and self._is_op(nxt2, "?") and self._is_op(nxt3, "@")):
             inner = known                                           # x [t] [e] ? @  (then)
-        elif self._is_word(nxt, "gr"):                              # `c [b] gr
-            if prev is not None and prev[0] == "cap" and known is not UNKNOWN:
-                inner = known | {prev[1]}
+        elif self._is_word(nxt, "gr"):                              # `c [b] gr, or `c N [b] gr
+            cap_node = prev2 if prev is not None and prev[0] == "int" else prev
+            if cap_node is not None and cap_node[0] == "cap" and known is not UNKNOWN:
+                inner = known | {cap_node[1]}
             else:
                 inner = UNKNOWN  # the granted capability came through a name
         elif self._is_word(nxt, "gd"):                              # path [b] gd

@@ -253,6 +253,9 @@ class VM:
         # Granted capabilities. Empty by default: a program has zero authority
         # until a `gr` block brings a capability into scope (SPEC Part II §12).
         self.caps: set[str] = set()
+        # Per-capability budgets pushed by `cap N [body] gr`. None is unlimited.
+        # A use decrements every finite layer; a 0 denies (SPEC §12).
+        self.budget: dict[str, list] = {}
         # Path roots granted by `gd` (SPEC §23). File words require one of these.
         self.roots: list[str] = []
         # Program arguments, not the toolchain argv. Empty unless the host passed some.
@@ -425,6 +428,18 @@ class VM:
         raise self.err(NAME_UNRESOLVED, f"`'{name}`: {name} is not bound; a move needs a live binding",
                        op=f"'{name}", pos=pos,
                        hint=f"was {name} already moved out? rebind it with :{name} first")
+
+    def charge(self, cap: str, op: str, pos: Pos) -> None:
+        """Spend one use of `cap`. Unlimited layers (None) are not counted."""
+        from .errors import CAP_DENIED
+        layers = self.budget.get(cap, [])
+        if any(n == 0 for n in layers):
+            raise self.err(CAP_DENIED, f"`{op}` grant budget for `{cap}` is spent",
+                           op=op, pos=pos, kind="sec", cap=cap,
+                           hint="the next grant starts a new budget")
+        for i, n in enumerate(layers):
+            if n is not None:
+                layers[i] = n - 1
 
     def invoke(self, blk: Block, op: str | None = None, pos: Pos | None = None) -> None:
         """Run a block. `op`/`pos` name the invoking site for diagnostics."""
