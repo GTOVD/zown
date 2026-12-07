@@ -553,7 +553,7 @@ impl Checker {
             let (pat, body) = (&pair[0], &pair[1]);
             match (&pat.kind, &body.kind) {
                 (NodeKind::Blk(pnodes), NodeKind::Blk(bnodes)) => {
-                    if let Some(label) = self.check_pattern(pat, pnodes) {
+                    if let Some(label) = self.check_pattern(pat, pnodes, 0) {
                         seen.insert(label);
                     }
                     self.walk(bnodes, known, in_at, Some(moved));
@@ -594,11 +594,11 @@ impl Checker {
         }
     }
 
-    fn check_pattern(&mut self, pat: &Node, nodes: &[Node]) -> Option<String> {
-        if nodes.len() != 1 {
+    fn check_pattern(&mut self, pat: &Node, nodes: &[Node], depth: u32) -> Option<String> {
+        if nodes.is_empty() {
             self.diag(
                 BAD_PATTERN,
-                format!("a pattern holds exactly one token, got {}", nodes.len()),
+                "a pattern holds exactly one token, got 0".into(),
                 pat.pos,
                 Some("??".into()),
                 None,
@@ -606,36 +606,82 @@ impl Checker {
             );
             return None;
         }
-        let n = &nodes[0];
-        match &n.kind {
-            NodeKind::Name(s) if s == "any" => Some("any".into()),
-            NodeKind::Int(_) | NodeKind::Float(_) | NodeKind::Str(_) => Some("lit".into()),
-            NodeKind::Name(s)
-                if PATTERN_TYPES.contains(&s.as_str()) || RES_PATTERNS.contains(&s.as_str()) =>
-            {
-                Some(s.clone())
-            }
-            other => {
-                let label = match other {
-                    NodeKind::Name(s) | NodeKind::Op(s) | NodeKind::Cap(s) => s.clone(),
-                    NodeKind::Bind(s) => format!(":{s}"),
-                    NodeKind::Move(s) => format!("'{s}"),
-                    NodeKind::Blk(_) => "blk".into(),
-                    NodeKind::Int(v) => v.to_string(),
-                    NodeKind::Float(v) => v.to_string(),
-                    NodeKind::Str(s) => s.clone(),
-                };
-                self.diag(
-                    BAD_PATTERN,
-                    format!("unrecognized pattern `{label}`"),
-                    pat.pos,
-                    Some("??".into()),
-                    None,
-                    "a pattern is a type name, a literal, ok/err, or any",
-                );
-                None
+        if nodes.len() == 1 && !matches!(nodes[0].kind, NodeKind::Blk(_)) {
+            let n = &nodes[0];
+            return match &n.kind {
+                NodeKind::Name(s) if s == "any" => Some("any".into()),
+                NodeKind::Int(_) | NodeKind::Float(_) | NodeKind::Str(_) => Some("lit".into()),
+                NodeKind::Name(s)
+                    if PATTERN_TYPES.contains(&s.as_str()) || RES_PATTERNS.contains(&s.as_str()) =>
+                {
+                    Some(s.clone())
+                }
+                NodeKind::Name(s) if depth > 0 => {
+                    self.bound.insert(s.clone());
+                    Some("destr".into())
+                }
+                other => {
+                    let label = match other {
+                        NodeKind::Name(s) | NodeKind::Op(s) | NodeKind::Cap(s) => s.clone(),
+                        NodeKind::Bind(s) => format!(":{s}"),
+                        NodeKind::Move(s) => format!("'{s}"),
+                        NodeKind::Blk(_) => "blk".into(),
+                        NodeKind::Int(v) => v.to_string(),
+                        NodeKind::Float(v) => v.to_string(),
+                        NodeKind::Str(s) => s.clone(),
+                    };
+                    self.diag(
+                        BAD_PATTERN,
+                        format!("unrecognized pattern `{label}`"),
+                        pat.pos,
+                        Some("??".into()),
+                        None,
+                        "a pattern is a type name, a literal, ok/err, or any",
+                    );
+                    None
+                }
+            };
+        }
+        for n in nodes {
+            match &n.kind {
+                NodeKind::Blk(_) if depth >= 1 => {
+                    self.diag(
+                        BAD_PATTERN,
+                        "a destructure nests one level".into(),
+                        pat.pos,
+                        Some("??".into()),
+                        None,
+                        "a list element is an int, a string, or one list",
+                    );
+                }
+                NodeKind::Blk(inner) => {
+                    self.check_pattern(n, inner, depth + 1);
+                }
+                NodeKind::Name(s)
+                    if s != "any"
+                        && !PATTERN_TYPES.contains(&s.as_str())
+                        && !RES_PATTERNS.contains(&s.as_str()) =>
+                {
+                    self.bound.insert(s.clone());
+                }
+                NodeKind::Name(_) | NodeKind::Int(_) | NodeKind::Float(_) | NodeKind::Str(_) => {}
+                other => {
+                    let label = match other {
+                        NodeKind::Op(s) | NodeKind::Cap(s) => s.clone(),
+                        _ => "pattern".into(),
+                    };
+                    self.diag(
+                        BAD_PATTERN,
+                        format!("unrecognized pattern `{label}`"),
+                        pat.pos,
+                        Some("??".into()),
+                        None,
+                        "a pattern position is a type, a literal, a name, or one nested list",
+                    );
+                }
             }
         }
+        Some("destr".into())
     }
 }
 

@@ -604,7 +604,8 @@ pub unsafe extern "C" fn rt_match(rt: *mut Rt) -> i32 {
             }
         };
         let pat = (*rt).desc(pat_id);
-        match (*rt).vm.match_native(&subject, &pat) {
+        let pat_owned = pat.clone();
+        match (*rt).vm.match_native(&subject, &pat_owned, &|id| (*rt).desc(id)) {
             Ok(None) => {}
             Ok(Some(v)) => {
                 (*rt).vm.push_value(v);

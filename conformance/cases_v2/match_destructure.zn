@@ -1,0 +1,7 @@
+ls 1 ps 2 ps
+[ [a b] [ a . b . ] ] ??
+ls 1 ps $x$ ps
+[ [int $x$] [ , $yes$ . ] [any] [ , $no$ . ] ] ??
+ls 3 ps 4 ps :inner
+ls inner ps 5 ps
+[ [ [c d] e ] [ c . d . e . ] ] ??

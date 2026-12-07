@@ -697,8 +697,16 @@ it never executes it.
 | `[any]` | anything (default). `any` is not a stack word, and `_` is only negate |
 
 Malformed arms (odd count, a non-block arm, or an unrecognized pattern token)
-raise `BAD_PATTERN`. **Destructuring** (`[a b]` over a tuple) stays design-only
-until compound value types land — there is no tuple type in v0.2 yet.
+raise `BAD_PATTERN`.
+
+**Destructuring a list — implemented.** A pattern of more than one token matches
+a `ls` of that length. Each position is a literal (`[1]`'s `1`, a string), a
+type name, `any`, or a **binding name** (any other name). A binding is global
+and stays after the arm (SPEC §3); a miss does not bind. One position may be a
+block, and that matches a list stored in the list, one level only — a block
+inside that is `BAD_PATTERN`. A length or position that does not fit is a miss
+(`NO_MATCH` when no later arm matches), not a fault. `ps` accepts a list, and
+stores a copy. `cases_v2/match_destructure`. `errors_v2/match_arity`.
 
 ### 16.1 Result values — **implemented (M8c-ii, oracle + checker)**
 

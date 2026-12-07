@@ -107,7 +107,7 @@ Expected today: 152 unit tests; goldens 20 / 130 / 18; parity 95 / 150 / 95 /
   word still answering `UNSUPPORTED`, and `zownc wasm` prints that list with
   `--help`. Done when: doc and help agree (test by grepping the help in a unit
   test).
-- [ ] **R10. `zownc llvm` is clearly optional.** Document in README that it
+- [x] **R10. `zownc llvm` is clearly optional.** Document in README that it
   needs `clang` and `libzown_rt.a`; make `zownc llvm` fail with one clear
   sentence when `clang` is missing (it currently says `clang: program not
   found`). Done when: `cargo test` has a test for that message that does not

@@ -372,27 +372,53 @@ class Checker:
                        pos, op="??",
                        hint="add [err] [ ... ] (and/or [ok] [ ... ]), or a default arm [any] [ ... ]")
 
-    def _check_pattern(self, pat) -> str | None:
+    def _check_pattern(self, pat, depth: int = 0) -> str | None:
         """Validate one pattern block; return its label (`any`, a type name, `ok`,
-        `err`, or `lit` for a literal) or None if malformed."""
+        `err`, `lit`, or `destr`) or None if malformed.
+
+        Several tokens take a list apart. A name that is not a type, `ok`,
+        `err`, or `any` is a binding, and it stays bound after the arm. A nested
+        block is one more list, and only one level of that is allowed.
+        """
         nodes, pos = pat[1], pat[2]
-        if len(nodes) != 1:
-            self._diag(BAD_PATTERN,
-                       f"a pattern holds exactly one token, got {len(nodes)}",
+        if not nodes:
+            self._diag(BAD_PATTERN, "a pattern holds exactly one token, got 0",
                        pos, op="??", hint="use [int], [42], [$txt$], [ok], or [any]")
             return None
-        n = nodes[0]
-        tag = n[0]
-        if tag == "name" and n[1] == "any":
-            return "any"
-        if tag in ("int", "float", "str"):
-            return "lit"
-        if tag == "name" and (n[1] in _PATTERN_TYPES or n[1] in _RES_PATTERNS):
-            return n[1]
-        label = n[1] if len(n) > 1 else tag
-        self._diag(BAD_PATTERN, f"unrecognized pattern `{label}`", pos, op="??",
-                   hint="a pattern is a type name, a literal, ok/err, or any (default)")
-        return None
+        if len(nodes) == 1 and nodes[0][0] != "blk":
+            n = nodes[0]
+            tag = n[0]
+            if tag == "name" and n[1] == "any":
+                return "any"
+            if tag in ("int", "float", "str"):
+                return "lit"
+            if tag == "name" and (n[1] in _PATTERN_TYPES or n[1] in _RES_PATTERNS):
+                return n[1]
+            if tag == "name" and depth > 0:
+                self.bound.add(n[1])
+                return "destr"
+            label = n[1] if len(n) > 1 else tag
+            self._diag(BAD_PATTERN, f"unrecognized pattern `{label}`", pos, op="??",
+                       hint="a pattern is a type name, a literal, ok/err, or any (default)")
+            return None
+        for n in nodes:
+            if n[0] == "blk":
+                if depth >= 1:
+                    self._diag(BAD_PATTERN, "a destructure nests one level", pos, op="??",
+                               hint="a list element is an int, a string, or one list")
+                else:
+                    self._check_pattern(n, depth + 1)
+                continue
+            tag = n[0]
+            if tag == "name" and n[1] not in _PATTERN_TYPES and n[1] not in _RES_PATTERNS and n[1] != "any":
+                self.bound.add(n[1])
+            elif tag == "name" or tag in ("int", "float", "str"):
+                continue
+            else:
+                label = n[1] if len(n) > 1 else tag
+                self._diag(BAD_PATTERN, f"unrecognized pattern `{label}`", pos, op="??",
+                           hint="a pattern position is a type, a literal, a name, or one nested list")
+        return "destr"
 
 
 def check_src(src: str, file: str | None = None) -> list[ZownError]:

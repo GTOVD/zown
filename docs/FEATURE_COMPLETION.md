@@ -57,13 +57,13 @@ what you cannot show*. So, by default:
 
 ## G1 — Pattern destructuring (SPEC §16)
 
-- [ ] **F1.** SPEC: `[a b]` pattern over a tuple/list/block of values binds
+- [x] **F1.** SPEC: `[a b]` pattern over a tuple/list/block of values binds
   names for the arm body. Write exact scoping (names are global bindings
   per SPEC §3; say whether they are cleared after the arm) and failure rows.
-- [ ] **F2.** Oracle `??` destructuring: literal, type, and name positions;
+- [x] **F2.** Oracle `??` destructuring: literal, type, and name positions;
   nested one level. Goldens: `match_destructure`, `errors_v2/match_arity`.
-- [ ] **F3.** Checker: arm shape and use-after-bind for destructured names.
-- [ ] **F4.** Rust parser + VM + parity; native/WASM stance.
+- [x] **F3.** Checker: arm shape and use-after-bind for destructured names.
+- [x] **F4.** Rust parser + VM + parity; native/WASM stance. WASM refuses `ls`/`ps`, so a destructure program is `UNSUPPORTED` there.
 
 ## G2 — Typed style blocks and responsive UI (SPEC §15, §25)
 

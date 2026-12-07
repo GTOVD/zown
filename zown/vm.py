@@ -813,28 +813,91 @@ def _pat_desc(n: Node) -> str:
 
 
 def _pattern_matches(vm: VM, subject: Any, pat_nodes: list, pos: Pos) -> tuple[bool, Any]:
-    """Does the pattern match the subject? Returns (matched, value_for_body): the
-    body receives the subject itself, or the *unwrapped* payload for `ok`/`err`."""
+    """Does the pattern match the subject? Returns (matched, value_for_body).
+
+    One token is a type, a literal, `ok`/`err`, or `any`. More than one token
+    takes a list apart: each position is a literal, a type, a binding name, or
+    (one level down) another list. Bindings are global and stay after the arm.
+    """
     from .errors import BAD_PATTERN
-    if len(pat_nodes) != 1:
-        raise vm.err(BAD_PATTERN,
-                     f"a pattern holds exactly one token, got {len(pat_nodes)}",
+    if not pat_nodes:
+        raise vm.err(BAD_PATTERN, "a pattern holds exactly one token, got 0",
                      op="??", pos=pos, hint="use [int], [42], [$txt$], [ok], or [any] (default)")
-    n = pat_nodes[0]
+    binds: list[tuple[str, Any]] = []
+    if len(pat_nodes) == 1 and pat_nodes[0][0] != "blk":
+        matched, value = _match_token(vm, subject, pat_nodes[0], pos, binds, False)
+    else:
+        matched, value = _match_list(vm, subject, pat_nodes, pos, binds, 0)
+    if not matched:
+        return False, subject
+    for name, val in binds:
+        vm.env[name] = val
+    return True, value
+
+
+def _match_token(vm: VM, subject: Any, n: Node, pos: Pos, binds: list, bind: bool) -> tuple[bool, Any]:
+    from .errors import BAD_PATTERN
     tag = n[0]
     if tag == "name" and n[1] == "any":
-        return True, subject  # wildcard / default arm. `any` is not a stack word.
+        return True, subject
     if tag in ("int", "float", "str"):
-        return ival(subject) == n[1], subject  # literal patterns compare by value (big too)
+        return ival(subject) == n[1], subject
     if tag == "name" and n[1] in _RES_PATTERNS:
         if isinstance(subject, Res) and subject.ok == (n[1] == "ok"):
-            return True, subject.val  # the only way to reach a result's payload
+            return True, subject.val
         return False, subject
     if tag == "name" and n[1] in _PATTERN_TYPES:
         return type_name(subject) == n[1], subject
+    if tag == "name" and bind:
+        binds.append((n[1], subject))
+        return True, subject
     raise vm.err(BAD_PATTERN, f"unrecognized pattern `{_pat_desc(n)}`",
                  op="??", pos=pos,
                  hint="a pattern is a type name, a literal, ok/err, or any (default)")
+
+
+def _list_items(subject: Any):
+    from .coll import Coll
+    if isinstance(subject, tuple) and subject and subject[0] == "L":
+        return subject[1]
+    if isinstance(subject, Coll) and subject.store.kind == "ls" and not subject.store.freed:
+        return subject.store.items
+    return None
+
+
+def _stored_value(el: Any) -> Any:
+    from .coll import push_stored
+    if isinstance(el, tuple) and el and el[0] == "L":
+        # A fresh list, so a binding does not alias the one inside the subject.
+        box: list[Any] = []
+
+        class _Box:
+            stack = box
+
+            def push(self, v: Any) -> None:
+                box.append(v)
+
+        push_stored(_Box(), el)
+        return box[0]
+    return el
+
+
+def _match_list(vm: VM, subject: Any, nodes: list, pos: Pos, binds: list, depth: int):
+    from .errors import BAD_PATTERN
+    items = _list_items(subject)
+    if items is None or len(items) != len(nodes):
+        return False, subject
+    for node, el in zip(nodes, items):
+        if node[0] == "blk":
+            if depth >= 1:
+                raise vm.err(BAD_PATTERN, "a destructure nests one level",
+                             op="??", pos=pos, hint="a list element is an int, a string, or one list")
+            if not _match_list(vm, el, node[1], pos, binds, depth + 1)[0]:
+                return False, subject
+            continue
+        if not _match_token(vm, _stored_value(el), node, pos, binds, True)[0]:
+            return False, subject
+    return True, subject if not isinstance(subject, tuple) else _stored_value(subject)
 
 
 def op_match(vm: VM, pos: Pos) -> None:

@@ -232,16 +232,36 @@ impl Vm {
     }
 
     /// Decide one native pattern block. `ops` is that block's instruction list.
-    pub fn match_native(&self, subject: &Value, ops: &[NatOp]) -> Result<Option<Value>, RunError> {
-        if ops.len() != 1 {
-            return Err(self.bad_pat(format!(
-                "a pattern holds exactly one token, got {}",
-                ops.len()
-            )));
+    pub fn match_native(
+        &mut self,
+        subject: &Value,
+        ops: &[NatOp],
+        desc: &dyn Fn(u32) -> Vec<NatOp>,
+    ) -> Result<Option<Value>, RunError> {
+        let nodes = nodes_of(ops, desc);
+        match self.pattern_matches(subject, &nodes)? {
+            Some((value, binds)) => {
+                for (name, val) in binds {
+                    self.env.insert(name, val);
+                }
+                Ok(Some(value))
+            }
+            None => Ok(None),
         }
-        let node = nat_node(&ops[0]);
-        self.pattern_matches(subject, &[node])
     }
+}
+
+fn nodes_of(ops: &[NatOp], desc: &dyn Fn(u32) -> Vec<NatOp>) -> Vec<Node> {
+    ops.iter().map(|op| node_of(op, desc)).collect()
+}
+
+fn node_of(op: &NatOp, desc: &dyn Fn(u32) -> Vec<NatOp>) -> Node {
+    let kind = if let NatOp::Block(id) = op {
+        NodeKind::Blk(nodes_of(&desc(*id), desc))
+    } else {
+        return nat_node(op);
+    };
+    Node::new(kind, Pos::default())
 }
 
 fn nat_node(op: &NatOp) -> Node {

@@ -1080,7 +1080,10 @@ impl Vm {
         for pair in arms.chunks(2) {
             match (&pair[0].kind, &pair[1].kind) {
                 (NodeKind::Blk(pat), NodeKind::Blk(body)) => {
-                    if let Some(value) = self.pattern_matches(&subject, pat)? {
+                    if let Some((value, binds)) = self.pattern_matches(&subject, pat)? {
+                        for (name, val) in binds {
+                            self.env.insert(name, val);
+                        }
                         self.push(value);
                         return self.invoke(Rc::new(body.clone()), "??");
                     }
@@ -1091,15 +1094,32 @@ impl Vm {
         Err(self.unmatched(&subject))
     }
 
-    /// `Some(value)` when the pattern matches. `ok`/`err` unwrap the payload.
-    fn pattern_matches(&self, subject: &Value, pat: &[Node]) -> Result<Option<Value>, RunError> {
-        if pat.len() != 1 {
-            return Err(self.bad_pat(format!(
-                "a pattern holds exactly one token, got {}",
-                pat.len()
-            )));
+    /// `Some(value, bindings)` when the pattern matches. `ok`/`err` unwrap.
+    /// More than one token takes a list apart (SPEC §16).
+    fn pattern_matches(
+        &self,
+        subject: &Value,
+        pat: &[Node],
+    ) -> Result<Option<(Value, Vec<(String, Value)>)>, RunError> {
+        if pat.is_empty() {
+            return Err(self.bad_pat("a pattern holds exactly one token, got 0".into()));
         }
-        let n = &pat[0];
+        let mut binds = Vec::new();
+        let matched = if pat.len() == 1 && !matches!(pat[0].kind, NodeKind::Blk(_)) {
+            self.match_token(subject, &pat[0], &mut binds, false)?
+        } else {
+            self.match_list(subject, pat, &mut binds, 0)?
+        };
+        Ok(matched.map(|v| (v, binds)))
+    }
+
+    fn match_token(
+        &self,
+        subject: &Value,
+        n: &Node,
+        binds: &mut Vec<(String, Value)>,
+        bind: bool,
+    ) -> Result<Option<Value>, RunError> {
         let matched = match &n.kind {
             NodeKind::Name(s) if s == "any" => return Ok(Some(subject.clone())),
             NodeKind::Int(v) => subject.zown_eq(&Value::Int(*v)),
@@ -1113,12 +1133,48 @@ impl Vm {
                 }
                 false
             }
-            NodeKind::Name(s) if is_type_pattern(s) => subject.type_name() == s,
+            NodeKind::Name(s) if is_type_pattern(s) => subject.type_name() == s.as_str(),
+            NodeKind::Name(s) if bind => {
+                binds.push((s.clone(), subject.clone()));
+                return Ok(Some(subject.clone()));
+            }
             other => {
                 return Err(self.bad_pat(format!("unrecognized pattern `{}`", pat_desc(other))))
             }
         };
         Ok(if matched { Some(subject.clone()) } else { None })
+    }
+
+    fn match_list(
+        &self,
+        subject: &Value,
+        nodes: &[Node],
+        binds: &mut Vec<(String, Value)>,
+        depth: u32,
+    ) -> Result<Option<Value>, RunError> {
+        let Some(items) = crate::coll::list_items(subject) else {
+            return Ok(None);
+        };
+        if items.len() != nodes.len() {
+            return Ok(None);
+        }
+        for (node, el) in nodes.iter().zip(items.iter()) {
+            if let NodeKind::Blk(inner) = &node.kind {
+                if depth >= 1 {
+                    return Err(self.bad_pat("a destructure nests one level".into()));
+                }
+                let val = crate::coll::elem_value(el.clone());
+                if self.match_list(&val, inner, binds, depth + 1)?.is_none() {
+                    return Ok(None);
+                }
+                continue;
+            }
+            let val = crate::coll::elem_value(el.clone());
+            if self.match_token(&val, node, binds, true)?.is_none() {
+                return Ok(None);
+            }
+        }
+        Ok(Some(subject.clone()))
     }
 
     fn bad_pat(&self, msg: String) -> RunError {

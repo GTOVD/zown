@@ -15,6 +15,24 @@ pub enum Elem {
     Str(String),
 }
 
+/// A list, queue, or ring element. A list may hold one level of lists.
+#[derive(Clone, Debug)]
+pub enum Item {
+    Int(i64),
+    Str(String),
+    List(Vec<Item>),
+}
+
+impl Item {
+    fn show(&self) -> String {
+        match self {
+            Item::Int(n) => n.to_string(),
+            Item::Str(s) => s.clone(),
+            Item::List(xs) => format!("ls({})", xs.len()),
+        }
+    }
+}
+
 impl Elem {
     fn show(&self) -> String {
         match self {
@@ -60,7 +78,7 @@ impl TNode {
 pub struct CollStore {
     pub kind: &'static str,
     pub freed: bool,
-    items: Vec<Elem>,
+    items: Vec<Item>,
     order: Vec<String>,
     pairs: HashMap<String, Elem>,
     set: HashSet<Elem>,
@@ -190,6 +208,36 @@ impl Vm {
             ));
         }
         Ok(g)
+    }
+
+    fn as_item(&self, op: &str, v: Value) -> Result<Item, RunError> {
+        match v {
+            Value::Coll { store, .. } => {
+                let g = store.borrow();
+                if g.kind != "ls" {
+                    return Err(self.type_msg(op, format!("`{op}` can take a list, got a {}", g.kind)));
+                }
+                if g.freed {
+                    return Err(self.err(
+                        BOUNDS,
+                        format!("`{op}` collection was freed"),
+                        Some(op.to_string()),
+                        "",
+                    ));
+                }
+                Ok(Item::List(g.items.clone()))
+            }
+            Value::Int(n) => Ok(Item::Int(n)),
+            Value::Str(s) if !s.contains('\n') => Ok(Item::Str(s)),
+            Value::Str(_) => Err(self.type_msg(op, format!("`{op}` expected one line of text"))),
+            other => {
+                let tn = other.type_name();
+                Err(self.type_msg(
+                    op,
+                    format!("`{op}` expected an int, a string, or a list, got {tn}"),
+                ))
+            }
+        }
     }
 
     fn elem(&self, op: &str, v: Value) -> Result<Elem, RunError> {
@@ -388,14 +436,14 @@ impl Vm {
                 }
             }
             "rg" => {
-                let el = self.elem("ps", v)?;
+                let el = self.as_item("ps", v)?;
                 g.items.push(el);
                 if g.items.len() > g.cap {
                     g.items.remove(0);
                 }
             }
             _ => {
-                let el = self.elem("ps", v)?;
+                let el = self.as_item("ps", v)?;
                 if g.items.len() as i64 + 1 > BUF_MAX {
                     return Err(self.err(
                         BOUNDS,
@@ -506,7 +554,7 @@ impl Vm {
                 let found = g.pairs.get(&name).cloned();
                 drop(g);
                 match found {
-                    Some(el) => self.push(elem_value(el)),
+                    Some(el) => self.push(plain_value(el)),
                     None => {
                         return Err(self.err(
                             BOUNDS,
@@ -522,7 +570,7 @@ impl Vm {
                 let found = tree_get(&g.root, &name);
                 drop(g);
                 match found {
-                    Some(el) => self.push(elem_value(el)),
+                    Some(el) => self.push(plain_value(el)),
                     None => {
                         return Err(self.err(
                             BOUNDS,
@@ -778,15 +826,42 @@ impl Vm {
     }
 }
 
-fn elem_value(el: Elem) -> Value {
+pub(super) fn list_items(v: &Value) -> Option<Vec<Item>> {
+    let Value::Coll { store, .. } = v else {
+        return None;
+    };
+    let g = store.borrow();
+    if g.freed || g.kind != "ls" {
+        return None;
+    }
+    Some(g.items.clone())
+}
+
+fn plain_value(el: Elem) -> Value {
     match el {
         Elem::Int(n) => Value::Int(n),
         Elem::Str(s) => Value::Str(s),
     }
 }
 
-fn join_elems(items: &[Elem]) -> String {
-    items.iter().map(Elem::show).collect::<Vec<_>>().join("\n")
+pub(super) fn elem_value(el: Item) -> Value {
+    match el {
+        Item::Int(n) => Value::Int(n),
+        Item::Str(s) => Value::Str(s),
+        Item::List(xs) => {
+            let mut store = CollStore::fresh("ls");
+            store.items = xs;
+            let rc = Rc::new(RefCell::new(store));
+            Value::Coll {
+                store: rc,
+                exclusive: true,
+            }
+        }
+    }
+}
+
+fn join_elems(items: &[Item]) -> String {
+    items.iter().map(Item::show).collect::<Vec<_>>().join("\n")
 }
 
 fn fnv(text: &str) -> usize {

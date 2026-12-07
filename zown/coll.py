@@ -118,13 +118,39 @@ def _top(vm, op: str, pos) -> Coll:
     return coll
 
 
+def _copy_items(items: list) -> list:
+    out = []
+    for el in items:
+        if isinstance(el, tuple) and el and el[0] == "L":
+            out.append(("L", _copy_items(el[1])))
+        else:
+            out.append(el)
+    return out
+
+
 def _elem(vm, op: str, pos, v):
+    if isinstance(v, Coll):
+        if v.store.kind != "ls":
+            _err_type(vm, op, pos, f"`{op}` can take a list, got a {v.store.kind}")
+        if v.store.freed:
+            raise vm.err(BOUNDS, f"`{op}` collection was freed", op=op, pos=pos)
+        return ("L", _copy_items(v.store.items))
     if isinstance(v, bool) or not isinstance(v, (int, str)):
         from .vm import type_name
-        _err_type(vm, op, pos, f"`{op}` expected an int or a string, got {type_name(v)}")
+        _err_type(vm, op, pos, f"`{op}` expected an int, a string, or a list, got {type_name(v)}")
     if isinstance(v, str) and "\n" in v:
         _err_type(vm, op, pos, f"`{op}` expected one line of text")
     return v
+
+
+def push_stored(vm, el) -> None:
+    """Put a stored element back on the stack. A nested list becomes a new list."""
+    if isinstance(el, tuple) and el and el[0] == "L":
+        store = Store("ls")
+        store.items = _copy_items(el[1])
+        vm.push(Coll(store, True))
+    else:
+        vm.push(el)
 
 
 def _key(vm, op: str, pos, v) -> str:
@@ -224,9 +250,9 @@ def b_po(vm, pos) -> None:
     if not store.items:
         raise vm.err(BOUNDS, f"`po` {store.kind} is empty", op="po", pos=pos)
     if store.kind == "ls":
-        vm.push(store.items.pop())
+        push_stored(vm, store.items.pop())
     else:
-        vm.push(store.items.pop(0))
+        push_stored(vm, store.items.pop(0))
 
 
 def b_gt(vm, pos) -> None:
@@ -239,7 +265,7 @@ def b_gt(vm, pos) -> None:
         if idx < 0 or idx >= len(store.items):
             span = "empty list" if not store.items else f"list [0..{len(store.items) - 1}]"
             raise vm.err(BOUNDS, f"`gt` index {idx} is outside {span}", op="gt", pos=pos)
-        vm.push(store.items[idx])
+        push_stored(vm, store.items[idx])
         return
     if kind == "bv":
         idx = _plain(vm, "gt", pos, key)
