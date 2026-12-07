@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use zown_ir::{Instr, IrProgram, lower};
+use zown_ir::{lower, Instr, IrProgram};
 use zown_parser::parse;
 
 pub fn emit_llvm(ir: &IrProgram, file: &str) -> String {
@@ -158,10 +158,15 @@ impl<'a> Gen<'a> {
 
     fn instr(&mut self, instr: &Instr, next: usize) -> String {
         match instr {
-            Instr::ConstInt(n) => self.checked(&format!("call i32 @rt_push_int(ptr %rt, i64 {n})"), next),
+            Instr::ConstInt(n) => {
+                self.checked(&format!("call i32 @rt_push_int(ptr %rt, i64 {n})"), next)
+            }
             Instr::ConstFloat(n) => {
                 let bits = n.to_bits() as i64;
-                self.checked(&format!("call i32 @rt_push_float(ptr %rt, i64 {bits})"), next)
+                self.checked(
+                    &format!("call i32 @rt_push_float(ptr %rt, i64 {bits})"),
+                    next,
+                )
             }
             Instr::ConstStr(t) => {
                 let (id, len) = self.intern(t);
@@ -265,7 +270,26 @@ fn llvm_bytes(s: &str) -> String {
     out
 }
 
+/// `clang` on `PATH`, or one sentence saying it is not.
+pub fn require_clang() -> Result<(), String> {
+    let Some(path) = std::env::var_os("PATH") else {
+        return Err(clang_missing());
+    };
+    let found = std::env::split_paths(&path)
+        .any(|dir| dir.join("clang").is_file() || dir.join("clang.exe").is_file());
+    if found {
+        Ok(())
+    } else {
+        Err(clang_missing())
+    }
+}
+
+fn clang_missing() -> String {
+    "clang was not found on PATH. `zownc llvm` needs clang and libzown_rt.a (cargo rustc -p zown-rt --crate-type staticlib). The LLVM path is optional.".into()
+}
+
 pub fn write_llvm_exe(src: &str, file: &str, out: &Path) -> Result<(), String> {
+    require_clang()?;
     let nodes = parse(src).map_err(|e| e.msg)?;
     let ir = lower(&nodes);
     let ll = emit_llvm(&ir, file);
@@ -274,10 +298,7 @@ pub fn write_llvm_exe(src: &str, file: &str, out: &Path) -> Result<(), String> {
     let ll_path = dir.join("prog.ll");
     fs::write(&ll_path, ll).map_err(|e| e.to_string())?;
     let lib = rt_archive()?;
-    let lib_dir = lib
-        .parent()
-        .ok_or("staticlib has no parent")?
-        .to_path_buf();
+    let lib_dir = lib.parent().ok_or("staticlib has no parent")?.to_path_buf();
     let mut cmd = Command::new("clang");
     cmd.arg("-O2")
         .arg("-o")

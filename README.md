@@ -216,14 +216,17 @@ it back (`cases_v2/opus`, `cases_v2/opus_enc`). `ve` writes one lossless
 suite:
 
 - **Python** (`zown`) is the oracle.
-- **Native** (`zownc run`, `zownc native`, `zownc llvm`) matches it, including
+- **Native** (`zownc run`, `zownc native`) matches it, including
   exclusive buffers, capability-scoped files, and the RFC crypto words
   (ChaCha20-Poly1305, Ed25519, X25519).
 - **WebAssembly** (`zownc build`, then `wasmtime`) matches it for the language
   core: checked 64-bit integers, big integers, IEEE floats, fixed widths,
   vectors, capabilities, results, moves, `??`, and `ty`. Checked overflow is a
   `.zerr`. A program that needs files, buffers, crypto, or lane operators is
-  refused at compile time; `conformance/wasm_parity.py` records that skip.
+  refused at compile time (`zownc wasm` lists them); `conformance/wasm_parity.py` records that skip.
+  `zownc llvm` is optional: it needs `clang` on `PATH` and `libzown_rt.a`
+  (`cargo rustc -p zown-rt --crate-type staticlib` in `zownc`). Without `clang`
+  it stops with one sentence and does not compile.
 
 Also in the tree: `zown fmt` and `zown test`, a lexer, parser, and lowering
 written in Zown (`zown stage`), a layout tree and a PPM of 5×7 glyphs

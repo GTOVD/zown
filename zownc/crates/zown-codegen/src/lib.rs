@@ -1126,6 +1126,15 @@ mod tests {
     }
 
     #[test]
+    fn llvm_without_clang_is_one_sentence() {
+        if super::llvm_ir::require_clang().is_ok() {
+            return; // a machine with clang takes the real path; F61 covers it
+        }
+        let err = write_llvm_exe("1 .", "t.zn", std::path::Path::new("no-clang.exe")).unwrap_err();
+        assert!(err.starts_with("clang was not found on PATH"), "{err}");
+        assert!(!err.contains('\n'), "{err}");
+    }
+
     fn llvm_exe_prints_hello_and_arith() {
         let dir = std::env::temp_dir().join(format!("zown-llvm-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
