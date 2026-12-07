@@ -9,6 +9,19 @@ use super::{RunError, Vm};
 
 pub const BUF_MAX: i64 = 1 << 20;
 
+/// Full-length compare. The count is `max(a.len(), b.len())`, including a
+/// mismatch, so a caller can see that the loop did not stop early.
+pub fn ct_eq(a: &[u8], b: &[u8]) -> (bool, usize) {
+    let n = a.len().max(b.len());
+    let mut diff = a.len() ^ b.len();
+    for i in 0..n {
+        let ba = if i < a.len() { a[i] } else { 0 };
+        let bb = if i < b.len() { b[i] } else { 0 };
+        diff |= (ba ^ bb) as usize;
+    }
+    (diff == 0, n)
+}
+
 impl Vm {
     pub(super) fn release_buf(&mut self, v: Value) {
         if let Value::Buf {
@@ -49,7 +62,7 @@ impl Vm {
         }
     }
 
-    fn live<'a>(
+    pub(super) fn live<'a>(
         &self,
         alloc: &'a RefCell<BufAlloc>,
         op: &str,
@@ -211,7 +224,20 @@ impl Vm {
 
 #[cfg(test)]
 mod tests {
+    use super::ct_eq;
     use crate::{Diag, Vm, BOUNDS, TYPE_MISMATCH};
+
+    #[test]
+    fn compare_reads_every_byte_of_the_longer() {
+        let (eq, n) = ct_eq(b"ab", b"ac");
+        assert!(!eq && n == 2);
+        let (eq, n) = ct_eq(b"a", b"ab");
+        assert!(!eq && n == 2);
+        let (eq, n) = ct_eq(b"ab", b"ab");
+        assert!(eq && n == 2);
+        let (eq, n) = ct_eq(b"", b"");
+        assert!(eq && n == 0);
+    }
 
     fn run(src: &str) -> String {
         let mut vm = Vm::new(None);

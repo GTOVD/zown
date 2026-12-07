@@ -46,6 +46,21 @@ class Buf:
         return f"bf({body})" if self.exclusive else f"bf&({body})"
 
 
+def ct_eq(a: bytes, b: bytes) -> tuple[int, int]:
+    """Compare every byte of the longer input. Returns `(equal, bytes read)`.
+
+    The loop does not return early. A caller that only wants the bit uses the
+    first element. The count is what the Rust test checks.
+    """
+    n = max(len(a), len(b))
+    diff = len(a) ^ len(b)
+    for i in range(n):
+        ba = a[i] if i < len(a) else 0
+        bb = b[i] if i < len(b) else 0
+        diff |= ba ^ bb
+    return (1 if diff == 0 else 0, n)
+
+
 def release(v) -> None:
     """Destroying an exclusive `buf` frees its bytes. An exclusive stream closes."""
     if isinstance(v, Buf) and v.exclusive:

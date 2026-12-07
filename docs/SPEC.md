@@ -236,6 +236,7 @@ also feeds the manifest generator.
 | `rt`  | rot       | rotate top three (`a b c -> b c a`)          |
 | `cl`  | clear     | clear the whole stack. Defined in `std/core.zn` |
 | `ct`  | concat    | concatenate two strings (`a b ct`). Both must already be strings |
+| `cq`  | ct-equal  | compare two strings or two bufs, reading every byte of the longer one. Pushes 1 or 0. A freed buf is `BOUNDS`. WASM refuses it |
 | `rp`  | repeat    | `str count rp` repeats the string; a count `<= 0` yields `""` |
 | `hw`  | cpus      | push the CPU count (`ZOWN_CPUS` overrides the host) |
 | `lc`  | lanes     | `n lc` sets the real-time slot request and pushes the grant (§22) |

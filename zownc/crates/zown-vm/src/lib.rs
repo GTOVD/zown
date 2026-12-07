@@ -1326,6 +1326,7 @@ impl Vm {
             "vh" => self.b_vsum(),
             "at" => self.b_vat(),
             "ct" => self.b_cat(),
+            "cq" => self.b_cq(),
             "rp" => self.b_repeat(),
             "hw" => self.b_hw(),
             "lc" => self.b_lc(),
@@ -2036,6 +2037,39 @@ impl Vm {
         }
     }
 
+    fn b_cq(&mut self) -> Result<(), RunError> {
+        let b = self.pop("cq")?;
+        let a = self.pop("cq")?;
+        let eq = match (&a, &b) {
+            (Value::Str(x), Value::Str(y)) => crate::buf::ct_eq(x.as_bytes(), y.as_bytes()).0,
+            (Value::Buf { alloc: xa, .. }, Value::Buf { alloc: xb, .. }) => {
+                let ba = {
+                    let g = self.live(xa, "cq")?;
+                    g.data.clone().unwrap()
+                };
+                let bb = {
+                    let g = self.live(xb, "cq")?;
+                    g.data.clone().unwrap()
+                };
+                crate::buf::ct_eq(&ba, &bb).0
+            }
+            _ => {
+                return Err(self.err(
+                    TYPE_MISMATCH,
+                    format!(
+                        "`cq` expected two strings or two bufs, got {} and {}",
+                        a.type_name(),
+                        b.type_name()
+                    ),
+                    Some("cq".into()),
+                    "",
+                ))
+            }
+        };
+        self.push(Value::Int(if eq { 1 } else { 0 }));
+        Ok(())
+    }
+
     fn b_cat(&mut self) -> Result<(), RunError> {
         let b = self.pop("ct")?;
         let a = self.pop("ct")?;
@@ -2190,6 +2224,7 @@ pub fn is_builtin(name: &str) -> bool {
             | "vh"
             | "at"
             | "ct"
+            | "cq"
             | "rp"
             | "hw"
             | "lc"

@@ -240,6 +240,23 @@ def b_to_str(vm, pos: Pos) -> None:
     release(v)
 
 
+def b_cq(vm, pos: Pos) -> None:
+    # a b cq -> 1 if equal, else 0. Strings or bufs, never mixed.
+    # Every byte of the longer value is read (SPEC §21). A freed buf is BOUNDS.
+    from .buf import Buf, ct_eq, _live
+    from .vm import type_name
+    b = vm.pop("cq", pos)
+    a = vm.pop("cq", pos)
+    if isinstance(a, str) and isinstance(b, str):
+        vm.push(ct_eq(a.encode("utf-8"), b.encode("utf-8"))[0])
+        return
+    if isinstance(a, Buf) and isinstance(b, Buf):
+        vm.push(ct_eq(bytes(_live(vm, a, "cq", pos)), bytes(_live(vm, b, "cq", pos)))[0])
+        return
+    raise vm.err(TYPE_MISMATCH, f"`cq` expected two strings or two bufs, got {type_name(a)} and {type_name(b)}",
+                 op="cq", pos=pos)
+
+
 def b_cat(vm, pos: Pos) -> None:
     # a b ct  -> concatenate two strings. `+` is numeric add and does not do this.
     from .vm import type_name
@@ -897,6 +914,7 @@ WORDS: dict[str, tuple[Callable[[Any, Pos], None], str, str]] = {
     "ev": (b_ev, "ed_verify", "public message sig ev -> 1; a bad signature is SIG_INVALID"),
     "xk": (b_xk, "x25519", "scalar point xk -> 32-byte X25519 shared secret"),
     "ct": (b_cat, "concat", "concatenate two strings (a b ct)"),
+    "cq": (b_cq, "ct_eq", "constant-time compare of two strings or two bufs"),
     "rp": (b_repeat, "repeat", "str count rp -> the string repeated count times (count <= 0 yields \"\")"),
     "hw": (b_hw, "cpus", "push the CPU count (ZOWN_CPUS overrides the host)"),
     "lc": (b_lc, "lanes", "n lc -> pin min(n, max(cpus-1, 1)) real-time slots and push the grant"),

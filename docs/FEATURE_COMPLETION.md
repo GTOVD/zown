@@ -137,7 +137,7 @@ what you cannot show*. So, by default:
 - [ ] **F26.** `Secret[T]`: a value kind that cannot be printed, compared with
   `=`, or stored in a manifest/log. SPEC rows; goldens that each forbidden
   use traps; the checker rejects the provable ones.
-- [ ] **F27.** Constant-time ops: `ct=` on bufs/strings compares in fixed time
+- [x] **F27.** Constant-time ops: `cq` (not `ct`, which is concat) on bufs/strings compares in fixed time
   (oracle: iterate full length, no early exit; document that timing is
   asserted by structure, and add a Rust test that counts compared bytes).
 - [ ] **F28.** Secure RNG: capability `` `x `` and `rn`-like word (pick a

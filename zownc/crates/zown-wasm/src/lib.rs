@@ -242,7 +242,7 @@ pub const REFUSED: &[&str] = &[
     "sp", "se", "nt", "wn", "ob", "df", "rm", "lg", "gd", "fr", "fw", "mm", "mo", "ml", "ac", "ag",
     "en", "tm", "mg", "tc", "tu", "tq", "ae", "ad", "es", "ev", "xk", "op", "oe", "av", "ve", "iz",
     "uz", "dc", "cx", "ls", "mp", "sc", "qu", "rg", "te", "ti", "bm", "pq", "bv", "ps", "po", "gt",
-    "pt", "hs", "sk", "px", "cs", "sw", "hw", "lc", "rn", "pm", "pn", "ws", "sg",
+    "pt", "hs", "sk", "px", "cs", "sw", "cq", "hw", "lc", "rn", "pm", "pn", "ws", "sg",
 ];
 
 fn refused(name: &str) -> bool {
