@@ -87,6 +87,27 @@ class Big:
         return f"Big({self.v})"
 
 
+class Secret:
+    """A value that must not be printed, compared, or turned into text."""
+
+    def __init__(self, v: Any) -> None:
+        self.v = v
+
+
+def hides_secret(v: Any) -> bool:
+    if isinstance(v, Secret):
+        return True
+    if isinstance(v, Res):
+        return hides_secret(v.val)
+    return False
+
+
+def refuse_secret(vm: "VM", v: Any, op: str, pos: Pos) -> None:
+    if hides_secret(v):
+        raise vm.err(TYPE_MISMATCH, f"`{op}` cannot reveal a secret",
+                     op=op, pos=pos, hint="a secret can be held, duplicated, or dropped")
+
+
 @dataclass
 class Res:
     """A result value (v0.2; SPEC Part II §16.1, decision D3): `ok(payload)` or
@@ -216,6 +237,8 @@ def truthy(v: Any) -> bool:
         return v.v != 0
     if isinstance(v, Res):
         return v.ok  # a result is truthy iff it is ok (its payload stays wrapped)
+    if isinstance(v, Secret):
+        return True  # the wrapper is present; the inner value stays hidden
     return bool(v)
 
 
@@ -496,6 +519,8 @@ def type_name(v: Any) -> str:
     from .coll import Coll
     if isinstance(v, Coll):
         return v.store.kind
+    if isinstance(v, Secret):
+        return "secret"
     if isinstance(v, Big):
         return "big"
     if isinstance(v, Res):
@@ -659,6 +684,8 @@ def _cmp(vm: VM, op: str, pos: Pos, fn) -> None:
     from .exact import Cx, Dec, dec_eq, dec_lt
     b = vm.pop(op, pos)
     a = vm.pop(op, pos)
+    refuse_secret(vm, a, op, pos)
+    refuse_secret(vm, b, op, pos)
     if isinstance(a, Dec) or isinstance(b, Dec):
         if not isinstance(a, Dec) or not isinstance(b, Dec):
             raise vm.err(TYPE_MISMATCH, f"`{op}` cannot compare {type_name(a)} and {type_name(b)}",
@@ -757,7 +784,8 @@ def op_dup(vm: VM, pos: Pos) -> None:
 
 
 def op_drop(vm: VM, pos: Pos) -> None:
-    release(vm.pop(",", pos))
+    v = vm.pop(",", pos)
+    release(v.v if isinstance(v, Secret) else v)
 
 
 def op_swap(vm: VM, pos: Pos) -> None:
@@ -778,6 +806,7 @@ def op_over(vm: VM, pos: Pos) -> None:
 
 def op_print(vm: VM, pos: Pos) -> None:
     v = vm.pop(".", pos)
+    refuse_secret(vm, v, ".", pos)
     vm.out.write(_as_str(v))
     vm.out.write("\n")
     release(v)
@@ -814,7 +843,7 @@ def op_while(vm: VM, pos: Pos) -> None:
 # static and runtime pattern vocabularies agree.
 _PATTERN_TYPES = {
     "int", "float", "str", "block", "cap", "width", "vec", "big", "res",
-    "color", "node", "cur", "buf", "stm", "dc", "cx",
+    "color", "node", "cur", "buf", "stm", "dc", "cx", "secret",
     "ls", "mp", "sc", "qu", "rg", "te", "ti", "bm", "pq", "bv",
 }
 _RES_PATTERNS = {"ok", "err"}

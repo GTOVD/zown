@@ -19,7 +19,7 @@ const TYPE_MISMATCH: &str = "TYPE_MISMATCH";
 
 const PATTERN_TYPES: &[&str] = &[
     "int", "float", "str", "block", "cap", "width", "vec", "big", "res", "color", "node", "cur", "buf", "stm",
-    "dc", "cx", "ls", "mp", "sc", "qu", "rg", "te", "ti", "bm", "pq", "bv",
+    "dc", "cx", "secret", "ls", "mp", "sc", "qu", "rg", "te", "ti", "bm", "pq", "bv",
 ];
 const RES_PATTERNS: &[&str] = &["ok", "err"];
 const VEC_CTORS: &[&str] = &["vf", "vd", "vi", "vu"];
@@ -249,6 +249,31 @@ impl Checker {
                         {
                             if wd_name(word) {
                                 self.defined.insert(word.clone());
+                            }
+                        }
+                    }
+                    if name == "sy" && !self.bound.contains(name) && !in_at {
+                        if let Some(nxt) = at(nodes, i as isize + 1) {
+                            let reveal = match &nxt.kind {
+                                NodeKind::Op(op)
+                                    if matches!(op.as_str(), "==" | "!=" | "<" | ">" | "<=" | ">=" | ".") =>
+                                {
+                                    Some(op.clone())
+                                }
+                                NodeKind::Name(w) if (w == "pr" || w == "s") && !self.bound.contains(w) => {
+                                    Some(w.clone())
+                                }
+                                _ => None,
+                            };
+                            if let Some(shown) = reveal {
+                                self.diag(
+                                    TYPE_MISMATCH,
+                                    format!("`{shown}` cannot reveal a secret"),
+                                    nxt.pos,
+                                    Some(shown),
+                                    None,
+                                    "a secret can be held, duplicated, or dropped",
+                                );
                             }
                         }
                     }

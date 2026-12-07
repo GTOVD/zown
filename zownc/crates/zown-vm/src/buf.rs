@@ -24,6 +24,10 @@ pub fn ct_eq(a: &[u8], b: &[u8]) -> (bool, usize) {
 
 impl Vm {
     pub(super) fn release_buf(&mut self, v: Value) {
+        if let Value::Secret(inner) = v {
+            self.release_buf(*inner);
+            return;
+        }
         if let Value::Buf {
             alloc,
             exclusive: true,

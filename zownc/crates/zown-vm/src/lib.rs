@@ -869,7 +869,25 @@ impl Vm {
         Ok(())
     }
 
+    fn refuse_secret(&self, v: &Value, op: &str) -> Result<(), RunError> {
+        if v.contains_secret() {
+            Err(self.err(
+                TYPE_MISMATCH,
+                format!("`{op}` cannot reveal a secret"),
+                Some(op.to_string()),
+                "a secret can be held, duplicated, or dropped",
+            ))
+        } else {
+            Ok(())
+        }
+    }
+
     fn rel_bool(&self, op: &str, a: &Value, b: &Value) -> Result<bool, RunError> {
+        if a.contains_secret() || b.contains_secret() {
+            self.refuse_secret(a, op)?;
+            self.refuse_secret(b, op)?;
+            return Ok(false);
+        }
         if let (Value::Dec(x), Value::Dec(y)) = (a, b) {
             let ord = exact::dec_cmp(x, y);
             return Ok(match op {
@@ -1042,6 +1060,7 @@ impl Vm {
 
     fn op_print(&mut self) -> Result<(), RunError> {
         let v = self.pop(".")?;
+        self.refuse_secret(&v, ".")?;
         self.out.push_str(&v.display());
         self.out.push('\n');
         self.release_buf(v);
@@ -1212,6 +1231,7 @@ impl Vm {
             "ce" => self.b_roundish("ce"),
             "rd" => self.b_roundish("rd"),
             "s" => self.b_to_str(),
+            "sy" => self.b_sy(),
             "n" => self.b_to_num(),
             "b" => self.b_big(),
             "dp" => self.b_depth(),
@@ -1456,6 +1476,7 @@ impl Vm {
 
     fn b_print_raw(&mut self) -> Result<(), RunError> {
         let v = self.pop("pr")?;
+        self.refuse_secret(&v, "pr")?;
         self.out.push_str(&v.display());
         self.release_buf(v);
         Ok(())
@@ -1677,8 +1698,15 @@ impl Vm {
         }
     }
 
+    fn b_sy(&mut self) -> Result<(), RunError> {
+        let v = self.pop("sy")?;
+        self.push(Value::Secret(Box::new(v)));
+        Ok(())
+    }
+
     fn b_to_str(&mut self) -> Result<(), RunError> {
         let v = self.pop("s")?;
+        self.refuse_secret(&v, "s")?;
         self.push(Value::Str(v.display()));
         self.release_buf(v);
         Ok(())
@@ -2213,6 +2241,7 @@ pub fn is_builtin(name: &str) -> bool {
             | "ce"
             | "rd"
             | "s"
+            | "sy"
             | "n"
             | "b"
             | "dp"
@@ -2346,7 +2375,8 @@ pub fn is_builtin(name: &str) -> bool {
 fn is_type_pattern(s: &str) -> bool {
     matches!(
         s,
-        "int"
+        "secret"
+            | "int"
             | "float"
             | "str"
             | "block"

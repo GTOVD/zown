@@ -237,6 +237,16 @@ class Checker:
                                f"`{name}` was moved out by '{name} above and not rebound",
                                n[2], op=name,
                                hint=f"a bare name is a borrow; move it last, or rebind with :{name}")
+                if name == "sy" and name not in self.bound and not in_at:
+                    nxt = self._at(nodes, i + 1)
+                    reveal = nxt is not None and (
+                        (nxt[0] == "op" and nxt[1] in ("==", "!=", "<", ">", "<=", ">=", "."))
+                        or (self._is_word(nxt, "pr") or self._is_word(nxt, "s"))
+                    )
+                    if reveal:
+                        shown = nxt[1]
+                        self._diag(TYPE_MISMATCH, f"`{shown}` cannot reveal a secret",
+                                   nxt[2], op=shown, hint="a secret can be held, duplicated, or dropped")
                 if name not in self.bound and not in_at and name in _HOST_CAP:
                     self._check_require(_HOST_CAP[name], n[2], known, name)
             elif tag == "move":

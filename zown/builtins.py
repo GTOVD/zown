@@ -112,8 +112,9 @@ def b_rev(vm, pos: Pos) -> None:
 
 
 def b_print_raw(vm, pos: Pos) -> None:
-    from .vm import _as_str
+    from .vm import _as_str, refuse_secret
     v = vm.pop("pr", pos)
+    refuse_secret(vm, v, "pr", pos)
     vm.out.write(_as_str(v))
     release(v)
 
@@ -233,9 +234,15 @@ b_round = _to_int_word("rd", round)  # banker's rounding, as the oracle always d
 
 
 # --- conversion words ----------------------------------------------------------
+def b_sy(vm, pos: Pos) -> None:
+    from .vm import Secret
+    vm.push(Secret(vm.pop("sy", pos)))
+
+
 def b_to_str(vm, pos: Pos) -> None:
-    from .vm import _as_str
+    from .vm import _as_str, refuse_secret
     v = vm.pop("s", pos)
+    refuse_secret(vm, v, "s", pos)
     vm.push(_as_str(v))
     release(v)
 
@@ -855,6 +862,7 @@ WORDS: dict[str, tuple[Callable[[Any, Pos], None], str, str]] = {
     "ce": (b_ceil, "ceil", "ceiling of a number"),
     "rd": (b_round, "round", "round a number to nearest int"),
     "s": (b_to_str, "to_str", "convert top value to its string form"),
+    "sy": (b_sy, "secret", "v sy -> a secret; print, compare, and s are refused"),
     "n": (b_to_num, "to_num", "parse a string into a number (int must fit i64; else use b)"),
     "b": (b_big, "big", "v b -> arbitrary-precision big from an int, whole float, or digit string"),
     "dp": (b_depth, "depth", "push the current stack depth"),

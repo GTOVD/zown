@@ -108,6 +108,8 @@ pub enum Value {
     Width(WidthTag),
     Vec(VecVal),
     Res(Res),
+    /// A wrapped value. Display, compare, and `s` refuse it.
+    Secret(Box<Value>),
     /// `r g b co`. Channels are `0..255`.
     Color(Rgb),
     /// A layout node: `tx`, `bt`, `rw`, or `cm`. Dup and a bare name share it,
@@ -239,9 +241,18 @@ impl Value {
             Value::Buf { alloc, .. } => alloc.borrow().n > 0,
             Value::Vec(v) => !v.lanes.is_empty(),
             Value::Res(r) => r.ok,
+            Value::Secret(_) => true,
             Value::Dec(d) => d.coeff != 0,
             Value::Cx { re, im } => *re != 0 || *im != 0,
             Value::Coll { store, .. } => store.try_borrow().map(|g| g.count() > 0).unwrap_or(false),
+        }
+    }
+
+    pub fn contains_secret(&self) -> bool {
+        match self {
+            Value::Secret(_) => true,
+            Value::Res(r) => r.val.contains_secret(),
+            _ => false,
         }
     }
 
@@ -256,6 +267,7 @@ impl Value {
             Value::Width(_) => "width",
             Value::Vec(_) => "vec",
             Value::Res(_) => "res",
+            Value::Secret(_) => "secret",
             Value::Color(_) => "color",
             Value::Ui(_) => "node",
             Value::Cur(_) => "cur",
@@ -287,6 +299,7 @@ impl Value {
             Value::Res(r) => {
                 format!("{}({})", if r.ok { "ok" } else { "err" }, r.val.display())
             }
+            Value::Secret(_) => "secret".into(),
             Value::Color(c) => format!("co({} {} {})", c.r, c.g, c.b),
             Value::Ui(n) => {
                 let n = n.borrow();
@@ -344,6 +357,7 @@ impl Value {
             Value::Dec(d) => json_str(&crate::exact::dec_text(d.coeff, d.scale)),
             Value::Cx { re, im } => json_str(&format!("cx:{re} {im}")),
             Value::Coll { store, exclusive } => json_str(&crate::coll::format_coll(store, *exclusive)),
+            Value::Secret(_) => json_str("secret"),
         }
     }
 

@@ -134,7 +134,7 @@ what you cannot show*. So, by default:
 
 ## G5 — Security hygiene (DESIGN §2.5, SPEC §20)
 
-- [ ] **F26.** `Secret[T]`: a value kind that cannot be printed, compared with
+- [x] **F26.** `Secret[T]`: a value kind that cannot be printed, compared with
   `=`, or stored in a manifest/log. SPEC rows; goldens that each forbidden
   use traps; the checker rejects the provable ones.
 - [x] **F27.** Constant-time ops: `cq` (not `ct`, which is concat) on bufs/strings compares in fixed time

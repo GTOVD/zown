@@ -820,7 +820,7 @@ ab ac ad ae ag an at av b bf bg bh bm bp bt bv ce ch ck cl cm co cq cs ct cx
 dc df dp en es ev fl fr fw gd ge gh gl gp gr gs gt gv h3 hd hs hv hw i16 i32
 i64 i8 ix iz ky la lc lg ln lo lp lr ls ly mg ml mm mn mo mp mx n ni nt ob oe
 op pk pm pn po pp pq pr ps pt pw px qu rd rg rm rn rp rq rt rv rw rx s sb sc se
-sg sk sl so sp sq st sw tc td te ti tl tm tq tr ts tu tx ty u16 u32 u64 u8 ua
+sg sk sl so sp sq st sw sy tc td te ti tl tm tq tr ts tu tx ty u16 u32 u64 u8 ua
 up ux uz va vd ve vf vh vi vm vr vs vu wd wn wr ws xk
 """.split())
 

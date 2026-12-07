@@ -938,6 +938,14 @@ x                  # NAME_UNRESOLVED (static and run time)
   place when memory arrives. The heap those moves will own is specified in §21
   and is not implemented: the oracle does not allocate a `buf`.
 
+### Secret values — **implemented**
+
+`v sy` wraps `v`. `.`, `pr`, `s`, and the six comparisons refuse it with
+`TYPE_MISMATCH` and do not show the inner value. `=` duplicates the wrapper.
+`,` drops it. `[secret]` matches it. A result that contains a secret is refused
+the same way. The checker rejects `sy` immediately followed by one of those
+words, outside `ty`. WASM refuses `sy`.
+
 ## 21. Memory — fat pointers (`buf`) — **implemented (M18, oracle + Rust VM)**
 
 A `buf` is the only reference to heap memory. It is a fat pointer: a base the
