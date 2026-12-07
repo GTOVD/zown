@@ -6,7 +6,6 @@
 //! M8d-iii. Observable behavior matches the Python oracle.
 
 mod av1;
-mod opus;
 mod bigint;
 mod blake3;
 mod buf;
@@ -14,14 +13,15 @@ mod chacha;
 mod coll;
 mod crypt;
 mod curve;
-mod exact;
 mod error;
+mod exact;
 mod hostio;
-mod sha512;
 mod lanes;
 mod media;
 mod mesh;
 mod native;
+mod opus;
+mod sha512;
 mod stdwords;
 mod store;
 mod stream;
@@ -47,6 +47,9 @@ pub use value::{UiHandler, Value};
 /// Nested block invocations before a structured `STACK_OVERFLOW` (SPEC §19).
 /// Loops (`;`) do not accumulate depth: each condition and body returns.
 const MAX_INVOKE_DEPTH: u32 = 128;
+/// `ty` may turn this many `STACK_OVERFLOW` faults into values. The next one
+/// propagates, so a recursion that branches after catching cannot fan out.
+const MAX_OVERFLOW_CATCHES: u32 = 8;
 /// SPEC §19: a `big` result may not exceed this many bits.
 const BIG_MAX_BITS: u32 = 1 << 20;
 /// `b` will not parse a longer digit string.
@@ -120,6 +123,7 @@ pub struct Vm {
     /// Program arguments. Empty unless the host passed some. Not process argv.
     args: Vec<String>,
     depth: u32,
+    overflow_catches: u32,
     pub out: String,
     pub file: Option<String>,
     pos: Option<Pos>,
@@ -207,6 +211,7 @@ impl Vm {
             roots: Vec::new(),
             args: Vec::new(),
             depth: 0,
+            overflow_catches: 0,
             out: String::new(),
             file,
             pos: None,
@@ -874,7 +879,8 @@ impl Vm {
                 _ => false,
             });
         }
-        if matches!(a, Value::Dec(_) | Value::Cx { .. }) || matches!(b, Value::Dec(_) | Value::Cx { .. })
+        if matches!(a, Value::Dec(_) | Value::Cx { .. })
+            || matches!(b, Value::Dec(_) | Value::Cx { .. })
         {
             if op == "==" || op == "!=" {
                 let eq = a.zown_eq(b);
@@ -882,7 +888,11 @@ impl Vm {
             }
             return Err(self.err(
                 TYPE_MISMATCH,
-                format!("`{op}` cannot compare {} and {}", a.type_name(), b.type_name()),
+                format!(
+                    "`{op}` cannot compare {} and {}",
+                    a.type_name(),
+                    b.type_name()
+                ),
                 Some(op.to_string()),
                 "",
             ));
@@ -2223,7 +2233,8 @@ pub fn is_builtin(name: &str) -> bool {
 fn is_type_pattern(s: &str) -> bool {
     matches!(
         s,
-        "int" | "float"
+        "int"
+            | "float"
             | "str"
             | "block"
             | "cap"

@@ -719,6 +719,9 @@ consumer is `??`, since `?` is select).
   `BOUNDS`. Output, bindings, and grants the body performed are not undone.
 - Any `.zerr` raised inside — including security packets (`CAP_DENIED`) and
   runtime traps (`OVERFLOW`, `UB_TRAP`, `STACK_OVERFLOW`) — becomes `err(code)`.
+  A single run may catch at most 8 `STACK_OVERFLOW` faults this way. The next
+  one propagates, so a recursion that branches after catching cannot fan out
+  (§19).
 - **The payload is reachable only through `??`.** `[ok]` matches an ok result and
   runs its body with the *unwrapped value* on the stack; `[err]` matches an err
   result with the *code string*; `[res]` is the ordinary type pattern (no
@@ -808,7 +811,7 @@ backend must reproduce the row or fail with `UNSUPPORTED` — never diverge sile
 | vector lane index out of range | trap `BOUNDS` | `errors_v2/vec_oob` |
 | wrong lane count / `ty` body arity | trap `BOUNDS` | `errors_v2/vec_arity`, `res_arity` |
 | stack underflow | trap `STACK_UNDERFLOW` | `errors/underflow` |
-| **unbounded recursion** (invocations nested past the limit) | trap `STACK_OVERFLOW` at the invoking site; loops (`;`) never consume depth | `errors_v2/recursion`, `cases_v2/defined_behavior` |
+| **unbounded recursion** (invocations nested past the limit) | trap `STACK_OVERFLOW` at the invoking site; loops (`;`) never consume depth. `ty` may catch 8 of these per run; the next propagates | `errors_v2/recursion`, `recursion_fan`, `cases_v2/defined_behavior` |
 | **block nesting past the parser's limit** | parse trap `REPAIR_SYNTAX` | (unit test) |
 | type confusion (`+` on a block, `@` on an int, …) | trap `TYPE_MISMATCH` / `NOT_CALLABLE` | `errors/typemismatch`, `notcallable` |
 | unresolved name | **static** `NAME_UNRESOLVED` (rejected before running); runtime trap if reached unchecked | `check/name_unresolved`, `errors/unresolved` |
@@ -878,8 +881,9 @@ backend must reproduce the row or fail with `UNSUPPORTED` — never diverge sile
 
 Every trap above is a value when it happens inside `ty` (§16.1):
 `[ f @ ] :f [ f @ ] ty` yields `err(STACK_OVERFLOW)`. The oracle's limits are
-128 nested invocations and 256 nested blocks; native runtimes set their own but
-the *kind* of outcome is fixed by this table.
+128 nested invocations, 8 caught depth traps per run, and 256 nested blocks.
+The 9th caught depth trap propagates (`errors_v2/recursion_fan`). Native
+runtimes set their own numbers but the *kind* of outcome is fixed by this table.
 
 ## 20. Ownership — linear bindings — **implemented (M8c-iv, oracle + checker)**
 

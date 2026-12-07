@@ -93,7 +93,7 @@ Expected today: 152 unit tests; goldens 20 / 130 / 18; parity 95 / 150 / 95 /
   same limit in `zownc/crates/zown-vm`). Order: SPEC row → oracle → golden
   (`--bless` that one runner) → Rust → both parity runners. Done when: both
   VMs agree and the gate is green.
-- [ ] **R7. `ty` recursion/exponential guard.** Same debt, second half. Only if
+- [x] **R7. `ty` recursion/exponential guard.** Same debt, second half. Only if
   R6 is done: write a golden that shows `ty`-wrapped recursion hits the existing
   recursion trap (`errors_v2/recursion`) rather than hanging. If it hangs,
   stop and ask.

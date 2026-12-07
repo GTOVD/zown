@@ -585,6 +585,11 @@ def test_depth_counts_nesting_not_iterations():
 def test_recursion_trap_is_a_catchable_result():
     _, vm = run("[ f @ ] :f [ f @ ] ty")
     assert vm.stack == [Res(False, "STACK_OVERFLOW")]
+    # Eight catches stay values. The ninth, and a branch after a catch, propagate.
+    _, vm = run("[ f @ ] :f " + "[ f @ ] ty " * 8)
+    assert vm.stack == [Res(False, "STACK_OVERFLOW")] * 8
+    _fails("[ f @ ] :f " + "[ f @ ] ty ," * 8 + "[ f @ ] ty", STACK_OVERFLOW, "@")
+    _fails("[ [ f @ ] ty , [ f @ ] ty , ] :f f @", STACK_OVERFLOW, "@")
 
 
 def test_deep_block_nesting_is_a_parse_error_not_a_crash():

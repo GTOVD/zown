@@ -5,9 +5,9 @@
 
 use zown_ast::{Node, NodeKind, Pos};
 
-use super::error::{RunError, BOUNDS, NO_MATCH, NOT_CALLABLE};
+use super::error::{RunError, BOUNDS, NOT_CALLABLE, NO_MATCH, STACK_OVERFLOW};
 use super::value::{Res, VecVal};
-use super::{Value, Vm};
+use super::{Value, Vm, MAX_OVERFLOW_CATCHES};
 
 /// One instruction of a compiled block, kept so `??` can read patterns.
 /// The tree-walker still uses the AST; this is the native block's shape.
@@ -138,6 +138,12 @@ impl Vm {
     ) -> Result<(), RunError> {
         match failed {
             Some(e) => {
+                if e.code == STACK_OVERFLOW {
+                    self.overflow_catches += 1;
+                    if self.overflow_catches > MAX_OVERFLOW_CATCHES {
+                        return Err(e);
+                    }
+                }
                 self.push(Value::Res(Res {
                     ok: false,
                     val: Box::new(Value::Str(e.code.to_string())),

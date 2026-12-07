@@ -54,6 +54,10 @@ from .parser import Node, parse
 # Implementation-defined; the oracle keeps it modest so unbounded recursion is
 # always a `.zerr`, never a host-language crash. Native runtimes set their own.
 MAX_INVOKE_DEPTH = 128
+# `ty` turns a depth trap into a value (SPEC §16.1). A recursion that branches
+# after catching one would be exponential, so only this many are caught; the
+# next propagates as the recursion trap.
+MAX_OVERFLOW_CATCHES = 8
 
 
 @dataclass
@@ -254,6 +258,7 @@ class VM:
         # Program arguments, not the toolchain argv. Empty unless the host passed some.
         self.args: list[str] = list(args or [])
         self.depth = 0  # current block-invocation depth (see MAX_INVOKE_DEPTH)
+        self.overflow_catches = 0  # STACK_OVERFLOW faults `ty` has already caught
         self.lanes = Lanes()  # cooperative fast lanes (SPEC §22)
         # Auto-running words loaded from std/core.zn. A user binding shadows one.
         self.words: dict[str, Block] = {}

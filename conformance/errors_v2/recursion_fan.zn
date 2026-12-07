@@ -1,0 +1,5 @@
+# A recursion that catches its own depth trap and then branches would run
+# exponentially. `ty` may catch 8 STACK_OVERFLOW faults; the next propagates
+# (SPEC §19), so this stops at the recursion trap instead of hanging.
+[ [ f @ ] ty , [ f @ ] ty , ] :f
+f @

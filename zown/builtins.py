@@ -532,6 +532,11 @@ def b_attempt(vm, pos: Pos) -> None:
             vm.invoke(blk, "ty", pos)
         except ZownError as e:
             vm.stack = saved
+            if e.code == "STACK_OVERFLOW":
+                from .vm import MAX_OVERFLOW_CATCHES
+                vm.overflow_catches += 1
+                if vm.overflow_catches > MAX_OVERFLOW_CATCHES:
+                    raise
             vm.push(Res(False, e.code))
             return
         left = vm.stack
